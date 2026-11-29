@@ -5,6 +5,7 @@ export type ParlayLegKind =
   | 'receiving_yards_at_least'
   | 'rushing_yards_at_least'
   | 'passing_yards_over'
+  | 'passing_yards_under'
   | 'passing_touchdowns_at_least'
   | 'receptions_at_least'
   | 'spread'
@@ -217,13 +218,24 @@ export const PARLAYS_BY_WEEK: Record<number, ParlayLeg[]> = {
     { submittedName: 'Gav', kind: 'anytime_td', playerId: '13337', playerName: 'Emmett Johnson', team: 'KC' }
   ],
   12: [
+    { submittedName: 'Jaynaan', kind: 'anytime_td', playerId: '12481', playerName: 'Cam Skattebo', team: 'NYG' },
+    { submittedName: 'Roop', kind: 'anytime_td', playerId: '7564', playerName: 'Ja\u2019Marr Chase', team: 'CIN' },
+    { submittedName: 'Jimmer', kind: 'anytime_td', playerId: '10219', playerName: 'Chris Rodriguez Jr.', team: 'WAS' },
+    { submittedName: 'Mark', kind: 'anytime_td', playerId: '12507', playerName: 'Omarion Hampton', team: 'LAC' },
+    { submittedName: 'Rob', kind: 'anytime_td', playerId: '4034', playerName: 'Christian McCaffrey', team: 'SF' },
+    { submittedName: 'Verde', kind: 'anytime_td', playerId: '11632', playerName: 'Malik Nabers', team: 'NYG' },
+    { submittedName: 'Gav', kind: 'anytime_td', playerId: '11584', playerName: 'Bucky Irving', team: 'TB' },
+    { submittedName: 'Griff', kind: 'anytime_td', playerId: '8155', playerName: 'Breece Hall', team: 'NYJ' },
+    { submittedName: 'Tom', kind: 'moneyline', team: 'MIN' },
+    { submittedName: 'Aron', kind: 'passing_yards_under', playerId: '6770', playerName: 'Joe Burrow', team: 'CIN', line: 285.5 },
+    { submittedName: 'Alastair', kind: 'anytime_td', playerId: '9224', playerName: 'Chase Brown', team: 'CIN' },
+    { submittedName: 'Holden', kind: 'anytime_td', playerId: '13279', playerName: 'Carnell Tate', team: 'TEN' },
     { submittedName: 'Mark', kind: 'anytime_td', playerId: '9221', playerName: 'Jahmyr Gibbs', team: 'DET' },
     { submittedName: 'Jaynaan', kind: 'anytime_td', playerId: '4984', playerName: 'Josh Allen', team: 'BUF' },
     { submittedName: 'Jimmer', kind: 'anytime_td', playerId: '7564', playerName: 'Ja\u2019Marr Chase', team: 'CIN' },
     { submittedName: 'Rob', kind: 'anytime_td', playerId: '8150', playerName: 'Kyren Williams', team: 'LAR' },
     { submittedName: 'Alastair', kind: 'anytime_td', playerId: '6786', playerName: 'CeeDee Lamb', team: 'DAL' },
     { submittedName: 'Griff', kind: 'anytime_td', playerId: '12501', playerName: 'Matthew Golden', team: 'GB' },
-    { submittedName: 'Verde', kind: 'anytime_td', playerId: '11632', playerName: 'Malik Nabers', team: 'NYG' },
     { submittedName: 'Roop', kind: 'anytime_td', playerId: '6790', playerName: 'D\u2019Andre Swift', team: 'CHI' },
     { submittedName: 'Gav', kind: 'anytime_td', playerId: '13345', playerName: 'Jonah Coleman', team: 'DEN' },
     { submittedName: 'Tom', kind: 'moneyline', team: 'CHI' },
@@ -231,7 +243,17 @@ export const PARLAYS_BY_WEEK: Record<number, ParlayLeg[]> = {
     { submittedName: 'Aron', kind: 'anytime_td', playerId: '9997', playerName: 'Zay Flowers', team: 'BAL' },
     { submittedName: 'Jimmer', kind: 'anytime_td', playerId: '4866', playerName: 'Saquon Barkley', team: 'PHI' },
     { submittedName: 'Griff', kind: 'anytime_td', playerId: '7547', playerName: 'Amon-Ra St. Brown', team: 'DET' },
-    { submittedName: 'Rob', kind: 'anytime_td', playerId: '4034', playerName: 'Christian McCaffrey', team: 'SF' },
     { submittedName: 'Holden', kind: 'anytime_td', playerId: '13337', playerName: 'Emmett Johnson', team: 'KC' }
   ]
 };
+
+// Week 12 has a second ticket. Its first 12 legs drive the live parlay record;
+// the remaining unique legs stay visible and continue to count toward weekly
+// and season parlay/cuck standings.
+export const CURRENT_PARLAY_LEG_COUNTS: Partial<Record<number, number>> = {
+  12: 12
+};
+
+export const currentParlayLegCount = (week: number) => (
+  CURRENT_PARLAY_LEG_COUNTS[week] ?? (PARLAYS_BY_WEEK[week]?.length ?? 0)
+);

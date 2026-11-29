@@ -11,7 +11,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { isGameFinal, useSleeper } from '~/composables/useSleeperAPI';
 import type { Game, PlayerStats } from '~/composables/useGraphQL';
-import { CUCK_RANKS, LEAGUE_MEMBERS, MAIN_LEAGUE_ID, PARLAYS_BY_WEEK, cuckAssetId, cuckRank, type ParlayLeg } from '~/lib/parlay';
+import { CUCK_RANKS, LEAGUE_MEMBERS, MAIN_LEAGUE_ID, PARLAYS_BY_WEEK, cuckAssetId, cuckRank, currentParlayLegCount, type ParlayLeg } from '~/lib/parlay';
 import type { LeagueInfo, Matchup, Roster, User } from '~/types/sleeper';
 
 type LegStatus = 'hit' | 'miss' | 'push' | 'live' | 'pending';
@@ -66,6 +66,7 @@ const leagueId = computed(() => route.params.leagueId as string);
 const selectedWeek = ref(1);
 const currentWeek = ref<number>();
 const parlay = computed(() => PARLAYS_BY_WEEK[selectedWeek.value] ?? []);
+const currentLegCount = computed(() => currentParlayLegCount(selectedWeek.value));
 const configured = computed(() => leagueId.value === MAIN_LEAGUE_ID);
 const hasSelectedParlay = computed(() => parlay.value.length > 0);
 const leagueInfo = ref<LeagueInfo>();
@@ -351,6 +352,14 @@ const evaluatedLegs = computed<EvaluatedLeg[]>(() => {
       return evaluate(status, `${gameStage} - ${yards.toFixed(0)} passing yards`);
     }
 
+    if (leg.kind === 'passing_yards_under') {
+      const yards = Number(stats.pass_yd ?? 0);
+      const status: LegStatus = final
+        ? yards < Number(leg.line) ? 'hit' : yards > Number(leg.line) ? 'miss' : 'push'
+        : 'live';
+      return evaluate(status, `${gameStage} - ${yards} passing yards`);
+    }
+
     if (leg.kind === 'passing_touchdowns_at_least') {
       const touchdowns = Number(stats.pass_td ?? 0);
       const status: LegStatus = touchdowns >= Number(leg.line) ? 'hit' : final ? 'miss' : 'live';
@@ -386,7 +395,9 @@ const evaluatedLegs = computed<EvaluatedLeg[]>(() => {
   }));
 });
 
-const statusCounts = computed(() => evaluatedLegs.value.reduce((counts, leg) => {
+const currentEvaluatedLegs = computed(() => evaluatedLegs.value.slice(0, currentLegCount.value));
+
+const statusCounts = computed(() => currentEvaluatedLegs.value.reduce((counts, leg) => {
   counts[leg.status]++;
   return counts;
 }, { hit: 0, miss: 0, push: 0, live: 0, pending: 0 } as Record<LegStatus, number>));
@@ -453,6 +464,7 @@ const betLabel = (leg: ParlayLeg) => {
   if (leg.kind === 'receiving_yards_at_least') return `${leg.line}+ receiving yards`;
   if (leg.kind === 'rushing_yards_at_least') return `${leg.line}+ rushing yards`;
   if (leg.kind === 'passing_yards_over') return `Over ${leg.line} passing yards`;
+  if (leg.kind === 'passing_yards_under') return `Under ${leg.line} passing yards`;
   if (leg.kind === 'passing_touchdowns_at_least') return `${leg.line}+ passing touchdowns`;
   if (leg.kind === 'receptions_at_least') return `${leg.line}+ receptions`;
   if (leg.kind === 'moneyline') return 'Moneyline';
@@ -567,12 +579,19 @@ const hideBrokenImage = (event: Event) => {
         </div>
 
         <section class="mt-2 grid gap-3">
-          <article
-            v-for="(leg, index) in evaluatedLegs"
-            :key="`${leg.member.userId}-${index}`"
-            class="flex min-h-28 overflow-hidden rounded-xl shadow-sm ring-1"
-            :class="cardClasses(leg.status)"
-          >
+          <template v-for="(leg, index) in evaluatedLegs" :key="`${leg.member.userId}-${index}`">
+            <div
+              v-if="index === currentLegCount"
+              class="my-3 flex items-center gap-3"
+            >
+              <span class="h-px flex-1 bg-slate-300"></span>
+              <span class="text-xs font-black uppercase tracking-[0.18em] text-slate-500">Earlier Week {{ selectedWeek }} picks</span>
+              <span class="h-px flex-1 bg-slate-300"></span>
+            </div>
+            <article
+              class="flex min-h-28 overflow-hidden rounded-xl shadow-sm ring-1"
+              :class="cardClasses(leg.status)"
+            >
             <div class="flex w-32 flex-none flex-col justify-center border-r border-white/70 bg-white/35 px-3 py-4 sm:w-48 sm:px-5">
               <p class="mb-1 text-[10px] font-black uppercase tracking-wider sm:text-xs" :class="statusTextClasses(leg.status)">
                 {{ statusLabel(leg.status) }}
@@ -608,7 +627,8 @@ const hideBrokenImage = (event: Event) => {
                 <p class="text-xs font-medium leading-4 text-slate-500 sm:text-sm">{{ leg.detail }}</p>
               </div>
             </div>
-          </article>
+            </article>
+          </template>
         </section>
 
         <p v-if="lastUpdated" class="mt-4 text-center text-xs text-slate-400">

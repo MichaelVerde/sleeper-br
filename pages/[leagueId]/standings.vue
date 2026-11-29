@@ -227,6 +227,11 @@ const evaluateParlayResult = (leg: ParlayLeg, data: WeeklyLeagueData): ParlayRes
   if (leg.kind === 'receiving_yards_at_least') return settleAtLeast(Number(stats.rec_yd ?? 0));
   if (leg.kind === 'rushing_yards_at_least') return settleAtLeast(Number(stats.rush_yd ?? 0));
   if (leg.kind === 'passing_yards_over') return settleOver(Number(stats.pass_yd ?? 0));
+  if (leg.kind === 'passing_yards_under') {
+    if (!final) return 'unsettled';
+    const yards = Number(stats.pass_yd ?? 0);
+    return yards < line ? 'hit' : yards > line ? 'miss' : 'push';
+  }
   if (leg.kind === 'passing_touchdowns_at_least') return settleAtLeast(Number(stats.pass_td ?? 0));
   if (leg.kind === 'receptions_at_least') return settleAtLeast(Number(stats.rec ?? 0));
 
