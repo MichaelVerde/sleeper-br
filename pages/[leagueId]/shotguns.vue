@@ -111,9 +111,20 @@ const loadWeek = async () => {
       const incidents: ShotgunIncident[] = [];
 
       for (const [starterIndex, playerId] of (matchup.starters ?? []).entries()) {
+        const player = players.value[playerId];
         const live = liveByPlayer.get(playerId);
         const projection = projectionByPlayer.get(playerId);
-        const game = gameById.get(String(live?.game_id || projection?.game_id || ''));
+        const status = player?.status?.toLowerCase();
+        const injuryStatus = player?.injury_status?.toLowerCase();
+        const confirmedInactive = status === 'inactive'
+          || ['out', 'ir', 'pup', 'sus', 'suspended', 'na'].includes(injuryStatus ?? '');
+        const game = gameById.get(String(live?.game_id || projection?.game_id || ''))
+          ?? (confirmedInactive && player?.team
+            ? games.find(candidate => (
+                candidate.metadata?.home_team === player.team
+                  || candidate.metadata?.away_team === player.team
+              ))
+            : undefined);
         const matchupPoints = getMatchupPlayerPoints(matchup, playerId, starterIndex);
         const hasStarted = Boolean(
           game?.metadata?.has_started
@@ -151,7 +162,6 @@ const loadWeek = async () => {
           dueText = 'Zero score · due before the next week’s games';
         }
 
-        const player = players.value[playerId];
         incidents.push({
           playerId,
           playerName: playerId === '0'
