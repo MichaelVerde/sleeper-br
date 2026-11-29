@@ -232,7 +232,6 @@ export const PARLAYS_BY_WEEK: Record<number, ParlayLeg[]> = {
     { submittedName: 'Holden', kind: 'anytime_td', playerId: '13279', playerName: 'Carnell Tate', team: 'TEN' },
     { submittedName: 'Mark', kind: 'anytime_td', playerId: '9221', playerName: 'Jahmyr Gibbs', team: 'DET' },
     { submittedName: 'Jaynaan', kind: 'anytime_td', playerId: '4984', playerName: 'Josh Allen', team: 'BUF' },
-    { submittedName: 'Jimmer', kind: 'anytime_td', playerId: '7564', playerName: 'Ja\u2019Marr Chase', team: 'CIN' },
     { submittedName: 'Rob', kind: 'anytime_td', playerId: '8150', playerName: 'Kyren Williams', team: 'LAR' },
     { submittedName: 'Alastair', kind: 'anytime_td', playerId: '6786', playerName: 'CeeDee Lamb', team: 'DAL' },
     { submittedName: 'Griff', kind: 'anytime_td', playerId: '12501', playerName: 'Matthew Golden', team: 'GB' },
