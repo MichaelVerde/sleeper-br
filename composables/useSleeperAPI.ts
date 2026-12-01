@@ -391,33 +391,57 @@ export const useSleeper = () => {
           : playerId;
       });
 
-      const starters: StarterBreakdown[] = effectiveStarterIds.map(playerId => {
+      const starters: StarterBreakdown[] = effectiveStarterIds.map((playerId, starterIndex) => {
+        const player = playersById[playerId];
         const live = liveByPlayer.get(playerId);
         const projection = projectionsByPlayer.get(playerId);
-        const livePoints = Number(live?.stats?.pts_half_ppr ?? 0);
+        const officialPlayerPoints = getMatchupPlayerPoints(matchup, playerId, starterIndex);
+        const livePoints = officialPlayerPoints ?? Number(live?.stats?.pts_half_ppr ?? 0);
         const projectedPoints = Number(projection?.stats?.pts_half_ppr ?? 0);
-        const game = gamesById.get(live?.game_id || projection?.game_id || '');
+        const team = live?.team || projection?.team || player?.team
+          || (/^[a-zA-Z]+$/.test(String(playerId)) ? String(playerId).toUpperCase() : undefined);
+        const game = gamesById.get(live?.game_id || projection?.game_id || '')
+          ?? (team
+            ? games.find(candidate => (
+                candidate.metadata?.home_team === team
+                  || candidate.metadata?.away_team === team
+              ))
+            : undefined);
         const playerGameIsFinal = isGameFinal(game);
+        const gameHasStarted = Boolean(
+          game?.metadata?.has_started
+            || game?.metadata?.is_in_progress
+            || (game?.start_time && Number(game.start_time) <= Date.now())
+        );
+        const gameState: StarterBreakdown['game_state'] = playerGameIsFinal || scoresAreFinal
+          ? 'final'
+          : gameHasStarted ? 'live' : 'upcoming';
         const secondsRemaining = getSecondsRemaining(game);
         const isDefense = /^[a-zA-Z]+$/.test(String(playerId));
         const position = isDefense
           ? 'DEF'
-          : (playersById[playerId]?.position || playersById[playerId]?.fantasy_positions?.[0] || '');
-        const dynamicProjection = playerGameIsFinal
+          : (player?.position || player?.fantasy_positions?.[0] || '');
+        const dynamicProjection = playerGameIsFinal || scoresAreFinal
           ? livePoints
           : calculateLiveProjection(livePoints, projectedPoints, secondsRemaining, isDefense);
+        const opponent = live?.opponent || projection?.opponent
+          || (game?.metadata?.home_team === team
+            ? game.metadata.away_team
+            : game?.metadata?.home_team);
 
         return {
           player_id: String(playerId),
-          team: live?.team || projection?.team,
-          opponent: live?.opponent || projection?.opponent,
-          game_id: live?.game_id || projection?.game_id,
+          team,
+          opponent,
+          game_id: live?.game_id || projection?.game_id || game?.game_id,
+          game_start_time: game?.start_time ? Number(game.start_time) : undefined,
           position,
+          game_state: gameState,
           seconds_remaining: secondsRemaining,
           missingStats: !live && !projection,
           live_points: livePoints,
           projected_points: dynamicProjection,
-          variance: playerGameIsFinal
+          variance: playerGameIsFinal || scoresAreFinal
             ? 0
             : calculatePlayerVariance(dynamicProjection, position, secondsRemaining)
         } as StarterBreakdown;

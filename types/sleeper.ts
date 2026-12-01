@@ -104,7 +104,9 @@ export interface StarterBreakdown {
   team?: string;
   opponent?: string;
   game_id?: string;
+  game_start_time?: number;
   position?: string;
+  game_state: 'upcoming' | 'live' | 'final';
   seconds_remaining: number;
   live_points: number;
   projected_points: number;
