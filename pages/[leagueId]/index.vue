@@ -360,7 +360,6 @@ onUnmounted(() => {
       />
 
       <section class="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
-        <span class="mr-1 text-xs font-black uppercase tracking-[0.14em] text-slate-500">Players</span>
         <button
           type="button"
           class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition"
