@@ -8,6 +8,7 @@ export type ParlayLegKind =
   | 'passing_yards_under'
   | 'passing_touchdowns_at_least'
   | 'receptions_at_least'
+  | 'sacks_at_least'
   | 'spread'
   | 'moneyline'
   | 'team_total_over'
@@ -243,6 +244,20 @@ export const PARLAYS_BY_WEEK: Record<number, ParlayLeg[]> = {
     { submittedName: 'Jimmer', kind: 'anytime_td', playerId: '4866', playerName: 'Saquon Barkley', team: 'PHI' },
     { submittedName: 'Griff', kind: 'anytime_td', playerId: '7547', playerName: 'Amon-Ra St. Brown', team: 'DET' },
     { submittedName: 'Holden', kind: 'anytime_td', playerId: '13337', playerName: 'Emmett Johnson', team: 'KC' }
+  ],
+  13: [
+    { submittedName: 'Gav', kind: 'anytime_td', playerId: '7547', playerName: 'Amon-Ra St. Brown', team: 'DET' },
+    { submittedName: 'Mark', kind: 'anytime_td', playerId: '6794', playerName: 'Justin Jefferson', team: 'MIN' },
+    { submittedName: 'Alastair', kind: 'passing_touchdowns_at_least', playerId: '6770', playerName: 'Joe Burrow', team: 'CIN', line: 2 },
+    { submittedName: 'Jaynaan', kind: 'anytime_td', playerId: '4984', playerName: 'Josh Allen', team: 'BUF' },
+    { submittedName: 'Tom', kind: 'sacks_at_least', playerId: '8343', playerName: 'Boye Mafe', team: 'CIN', line: 1 },
+    { submittedName: 'Verde', kind: 'moneyline', team: 'PIT' },
+    { submittedName: 'Rob', kind: 'anytime_td', playerId: '11603', playerName: 'AJ Barner', team: 'SEA' },
+    { submittedName: 'Roop', kind: 'rushing_yards_at_least', playerId: '10219', playerName: 'Chris Rodriguez Jr.', team: 'WAS', line: 50 },
+    { submittedName: 'Griff', kind: 'anytime_td', playerId: '9221', playerName: 'Jahmyr Gibbs', team: 'DET' },
+    { submittedName: 'Holden', kind: 'anytime_td', playerId: '12533', playerName: 'Jacory Croskey-Merritt', team: 'WAS' },
+    { submittedName: 'Aron', kind: 'anytime_td', playerId: '4993', playerName: 'Mike Gesicki', team: 'CIN' },
+    { submittedName: 'Jimmer', kind: 'anytime_td', playerId: '7564', playerName: 'Ja\u2019Marr Chase', team: 'CIN' }
   ]
 };
 

@@ -102,8 +102,8 @@ const getPoints = (userId: string): MatchupResult | undefined => {
 };
 
 const gameStateOrder: Record<StarterBreakdown['game_state'], number> = {
-  upcoming: 0,
-  live: 1,
+  live: 0,
+  upcoming: 1,
   final: 2
 };
 
@@ -123,6 +123,19 @@ const toggleGameState = (state: StarterBreakdown['game_state']) => {
   if (next.has(state)) next.delete(state);
   else next.add(state);
   visibleGameStates.value = next;
+};
+
+let lastGameStateTap: { state: StarterBreakdown['game_state']; at: number } | undefined;
+const handleGameStateTap = (state: StarterBreakdown['game_state']) => {
+  const now = Date.now();
+  if (lastGameStateTap?.state === state && now - lastGameStateTap.at <= 350) {
+    visibleGameStates.value = new Set([state]);
+    lastGameStateTap = undefined;
+    return;
+  }
+
+  toggleGameState(state);
+  lastGameStateTap = { state, at: now };
 };
 
 const isGameStateVisible = (state: StarterBreakdown['game_state']) => visibleGameStates.value.has(state);
@@ -180,29 +193,25 @@ const hideBrokenImage = (event: Event) => {
 };
 
 const starterMatchup = (starter: StarterBreakdown) => (
-  starter.team && starter.opponent ? `${starter.team} vs ${starter.opponent}` : starter.team ?? ''
+  starter.opponent ? `vs ${starter.opponent}` : starter.team ?? ''
 );
 
 const starterKickoff = (starter: StarterBreakdown) => starter.game_start_time
-  ? new Intl.DateTimeFormat('en-CA', {
+  ? new Intl.DateTimeFormat('en-US', {
       weekday: 'short',
       hour: 'numeric',
       minute: '2-digit',
-      timeZone: 'America/Toronto',
-      timeZoneName: 'short'
+      timeZone: 'America/Toronto'
     }).format(new Date(starter.game_start_time))
+      .replace(', ', ' ')
+      .replace(' AM', 'a')
+      .replace(' PM', 'p')
   : '';
 
 const starterStateLabel = (state: StarterBreakdown['game_state']) => ({
-  upcoming: 'Not started',
+  upcoming: 'Upcoming',
   live: 'Live',
   final: 'Final'
-}[state]);
-
-const starterStateClasses = (state: StarterBreakdown['game_state']) => ({
-  upcoming: 'bg-sky-50 text-sky-700 ring-sky-200',
-  live: 'bg-amber-50 text-amber-700 ring-amber-200',
-  final: 'bg-slate-100 text-slate-600 ring-slate-200'
 }[state]);
 
 const starterDeviation = (starter: StarterBreakdown) => Math.sqrt(starter.variance);
@@ -362,30 +371,30 @@ onUnmounted(() => {
       <section class="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition"
+          class="inline-flex touch-manipulation items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition"
           :class="gameStateFilterClasses('upcoming')"
           :aria-pressed="isGameStateVisible('upcoming')"
-          @click="toggleGameState('upcoming')"
+          @click="handleGameStateTap('upcoming')"
         >
-          <Clock3 class="h-3.5 w-3.5" /> Not started
+          <Clock3 class="h-3.5 w-3.5" /> Upcoming
           <span class="tabular-nums opacity-70">{{ gameStateCount('upcoming') }}</span>
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition"
+          class="inline-flex touch-manipulation items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition"
           :class="gameStateFilterClasses('live')"
           :aria-pressed="isGameStateVisible('live')"
-          @click="toggleGameState('live')"
+          @click="handleGameStateTap('live')"
         >
           <Radio class="h-3.5 w-3.5" /> Live
           <span class="tabular-nums opacity-70">{{ gameStateCount('live') }}</span>
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition"
+          class="inline-flex touch-manipulation items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition"
           :class="gameStateFilterClasses('final')"
           :aria-pressed="isGameStateVisible('final')"
-          @click="toggleGameState('final')"
+          @click="handleGameStateTap('final')"
         >
           <CircleCheck class="h-3.5 w-3.5" /> Final
           <span class="tabular-nums opacity-70">{{ gameStateCount('final') }}</span>
@@ -522,9 +531,9 @@ onUnmounted(() => {
             </button>
 
             <div
-              v-if="isTeamExpanded(user.user_id)"
+              v-if="isTeamExpanded(user.user_id) && getVisibleStarters(user.user_id).length > 0"
               :id="`team-starters-${user.user_id}`"
-              class="border-t border-slate-200 bg-slate-50/70 px-3 pb-4 pt-2 sm:px-4"
+              class="border-t border-slate-200 bg-slate-50/70 px-3 pb-3 pt-1.5 sm:px-4"
             >
               <template
                 v-for="(starter, starterIndex) in getVisibleStarters(user.user_id)"
@@ -532,7 +541,7 @@ onUnmounted(() => {
               >
                 <div
                   v-if="starterIndex === 0 || starter.game_state !== getVisibleStarters(user.user_id)[starterIndex - 1]?.game_state"
-                  class="flex items-center gap-2 px-1 pb-1 pt-3 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500"
+                  class="flex items-center gap-2 px-1 pb-1 pt-2 text-[11px] font-black uppercase tracking-[0.14em] text-slate-500"
                 >
                   <Clock3 v-if="starter.game_state === 'upcoming'" class="h-3.5 w-3.5 text-sky-600" />
                   <Radio v-else-if="starter.game_state === 'live'" class="h-3.5 w-3.5 text-amber-600" />
@@ -540,10 +549,10 @@ onUnmounted(() => {
                   {{ starterStateLabel(starter.game_state) }}
                 </div>
 
-                <div class="mb-2 rounded-lg bg-white p-3 shadow-sm ring-1 ring-slate-200">
-                  <div class="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto_12rem]">
-                    <div class="flex min-w-0 items-center gap-2.5">
-                      <span class="relative flex h-11 w-11 flex-none items-center justify-center overflow-hidden rounded-full bg-slate-100 text-[10px] font-black text-slate-500 ring-1 ring-slate-200">
+                <div class="mb-1.5 rounded-lg bg-white p-2 shadow-sm ring-1 ring-slate-200">
+                  <div class="grid grid-cols-[minmax(0,5fr)_minmax(9rem,6fr)] items-center gap-2">
+                    <div class="flex min-w-0 items-center gap-2">
+                      <span class="relative flex h-9 w-9 flex-none items-center justify-center overflow-hidden rounded-full bg-slate-100 text-[9px] font-black text-slate-500 ring-1 ring-slate-200">
                         {{ starter.position || '—' }}
                         <img
                           :src="starterImage(starter)"
@@ -563,32 +572,21 @@ onUnmounted(() => {
                           </span>
                         </p>
                       </div>
-                      <span
-                        class="ml-auto flex-none rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ring-inset sm:hidden"
-                        :class="starterStateClasses(starter.game_state)"
-                      >
-                        {{ starterStateLabel(starter.game_state) }}
-                      </span>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-x-4 text-xs sm:block sm:min-w-32 sm:text-right">
-                      <p class="text-slate-500">
-                        Actual
-                        <strong class="ml-1 font-bold tabular-nums text-slate-900">{{ starter.live_points.toFixed(2) }}</strong>
-                      </p>
-                      <p v-if="starter.game_state !== 'final'" class="text-slate-500">
-                        Projected
-                        <strong class="ml-1 font-bold tabular-nums text-blue-700">{{ starter.projected_points.toFixed(2) }}</strong>
-                        <span class="ml-1 tabular-nums text-slate-400">±{{ starterDeviation(starter).toFixed(2) }}</span>
-                      </p>
-                    </div>
-
-                    <div class="flex items-center gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-baseline justify-end gap-x-3 text-xs leading-4">
+                        <strong class="font-bold tabular-nums text-slate-900">{{ starter.live_points.toFixed(2) }}</strong>
+                        <span v-if="starter.game_state !== 'final'" class="whitespace-nowrap">
+                          <strong class="font-bold tabular-nums text-blue-700">{{ starter.projected_points.toFixed(2) }}</strong>
+                          <span class="ml-1 tabular-nums text-slate-400">±{{ starterDeviation(starter).toFixed(2) }}</span>
+                        </span>
+                      </div>
                       <div
-                        class="relative h-10 min-w-0 flex-1"
+                        class="relative mt-0.5 h-5 w-full"
                         :aria-label="`${starterName(starter)} actual ${starter.live_points.toFixed(2)}, projected ${starter.projected_points.toFixed(2)} with a probability distribution based on current uncertainty`"
                       >
-                        <div class="absolute inset-x-0 bottom-1 h-2 rounded-full bg-slate-100"></div>
+                        <div class="absolute inset-x-0 bottom-0 h-2 rounded-full bg-slate-100"></div>
                         <svg
                           v-if="starter.game_state !== 'final' && playerBellCurvePath(starter, user.user_id)"
                           class="absolute inset-0 h-full w-full overflow-visible"
@@ -617,32 +615,20 @@ onUnmounted(() => {
                         </svg>
                         <span
                           v-if="starter.game_state !== 'final'"
-                          class="absolute top-[-2px] h-4 w-1.5 -translate-x-1/2 rounded-full bg-blue-600 ring-2 ring-white"
+                          class="absolute top-[-3px] h-3 w-1 -translate-x-1/2 rounded-full bg-blue-600 ring-1 ring-white"
                           :style="{ left: `${playerScalePosition(starter.projected_points, user.user_id)}%` }"
                           title="Projected finish"
                         ></span>
                         <span
-                          class="absolute bottom-0 h-4 w-1.5 -translate-x-1/2 rounded-full bg-slate-800 ring-2 ring-white"
+                          class="absolute bottom-[-2px] h-3 w-1 -translate-x-1/2 rounded-full bg-slate-800 ring-1 ring-white"
                           :style="{ left: `${playerScalePosition(starter.live_points, user.user_id)}%` }"
                           title="Actual points"
                         ></span>
                       </div>
-                      <span
-                        class="hidden w-16 flex-none rounded-full px-2 py-0.5 text-center text-[10px] font-bold ring-1 ring-inset sm:inline"
-                        :class="starterStateClasses(starter.game_state)"
-                      >
-                        {{ starterStateLabel(starter.game_state) }}
-                      </span>
                     </div>
                   </div>
                 </div>
               </template>
-              <p
-                v-if="getVisibleStarters(user.user_id).length === 0"
-                class="px-3 py-6 text-center text-sm font-medium text-slate-500"
-              >
-                No starters match the selected filters.
-              </p>
             </div>
           </article>
 

@@ -234,6 +234,7 @@ const evaluateParlayResult = (leg: ParlayLeg, data: WeeklyLeagueData): ParlayRes
   }
   if (leg.kind === 'passing_touchdowns_at_least') return settleAtLeast(Number(stats.pass_td ?? 0));
   if (leg.kind === 'receptions_at_least') return settleAtLeast(Number(stats.rec ?? 0));
+  if (leg.kind === 'sacks_at_least') return settleAtLeast(Number(stats.idp_sack ?? stats.sack ?? 0));
 
   if (leg.kind === 'receiving_yards_under') {
     if (!final) return 'unsettled';

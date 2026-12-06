@@ -374,6 +374,13 @@ const evaluatedLegs = computed<EvaluatedLeg[]>(() => {
       return evaluate(status, `${gameStage} - ${label}`);
     }
 
+    if (leg.kind === 'sacks_at_least') {
+      const sacks = Number(stats.idp_sack ?? stats.sack ?? 0);
+      const status: LegStatus = sacks >= Number(leg.line) ? 'hit' : final ? 'miss' : 'live';
+      const label = sacks === 1 ? '1 sack' : `${sacks} sacks`;
+      return evaluate(status, `${gameStage} - ${label}`);
+    }
+
     const touchdowns = ['rush_td', 'rec_td', 'kr_td', 'pr_td', 'fum_rec_td']
       .reduce((total, field) => total + Number(stats[field] ?? 0), 0);
     const status: LegStatus = touchdowns > 0
@@ -467,6 +474,7 @@ const betLabel = (leg: ParlayLeg) => {
   if (leg.kind === 'passing_yards_under') return `Under ${leg.line} passing yards`;
   if (leg.kind === 'passing_touchdowns_at_least') return `${leg.line}+ passing touchdowns`;
   if (leg.kind === 'receptions_at_least') return `${leg.line}+ receptions`;
+  if (leg.kind === 'sacks_at_least') return 'To record a sack';
   if (leg.kind === 'moneyline') return 'Moneyline';
   if (leg.kind === 'team_total_over') return `Team total over ${leg.line}`;
   if (leg.kind === 'game_total_over') return `Game total over ${leg.line}`;
