@@ -16,6 +16,9 @@ interface TeamStanding {
   medianWins: number;
   medianLosses: number;
   medianTies: number;
+  allSeasonBrWins: number;
+  allSeasonBrLosses: number;
+  allSeasonBrTies: number;
   pointsFor: number;
   pointsAgainst: number;
   shotguns: number;
@@ -57,15 +60,23 @@ const standings = ref<TeamStanding[]>([]);
 const countedThroughWeek = ref(0);
 const loading = ref(true);
 
-const addResult = (standing: TeamStanding, type: 'matchup' | 'median', result: 'win' | 'loss' | 'tie') => {
+const addResult = (
+  standing: TeamStanding,
+  type: 'matchup' | 'median' | 'allSeasonBr',
+  result: 'win' | 'loss' | 'tie'
+) => {
   if (type === 'matchup') {
     if (result === 'win') standing.matchupWins++;
     else if (result === 'loss') standing.matchupLosses++;
     else standing.matchupTies++;
-  } else {
+  } else if (type === 'median') {
     if (result === 'win') standing.medianWins++;
     else if (result === 'loss') standing.medianLosses++;
     else standing.medianTies++;
+  } else {
+    if (result === 'win') standing.allSeasonBrWins++;
+    else if (result === 'loss') standing.allSeasonBrLosses++;
+    else standing.allSeasonBrTies++;
   }
 };
 
@@ -83,6 +94,9 @@ const calculateStandings = (weeklyMatchups: WeeklyLeagueData[]) => {
       medianWins: 0,
       medianLosses: 0,
       medianTies: 0,
+      allSeasonBrWins: 0,
+      allSeasonBrLosses: 0,
+      allSeasonBrTies: 0,
       pointsFor: 0,
       pointsAgainst: 0,
       shotguns: 0,
@@ -151,7 +165,9 @@ const calculateStandings = (weeklyMatchups: WeeklyLeagueData[]) => {
           addResult(secondStanding, 'matchup', 'tie');
         }
       }
-    } else if (week <= 14) {
+    }
+
+    if (week <= 14) {
       const scores = matchups.map(matchup => Number(matchup.points ?? 0)).sort((a, b) => a - b);
       const middle = Math.floor(scores.length / 2);
       const median = scores.length % 2
@@ -161,9 +177,9 @@ const calculateStandings = (weeklyMatchups: WeeklyLeagueData[]) => {
       for (const matchup of matchups) {
         const standing = byRoster.get(matchup.roster_id);
         if (!standing) continue;
-        if (matchup.points > median) addResult(standing, 'median', 'win');
-        else if (matchup.points < median) addResult(standing, 'median', 'loss');
-        else addResult(standing, 'median', 'tie');
+        const result = matchup.points > median ? 'win' : matchup.points < median ? 'loss' : 'tie';
+        addResult(standing, 'allSeasonBr', result);
+        if (week >= 12) addResult(standing, 'median', result);
       }
     }
   }
@@ -384,6 +400,12 @@ const getAvatarUrl = (standing: TeamStanding) => {
 const totalWins = (standing: TeamStanding) => standing.matchupWins + standing.medianWins;
 const totalLosses = (standing: TeamStanding) => standing.matchupLosses + standing.medianLosses;
 const totalTies = (standing: TeamStanding) => standing.matchupTies + standing.medianTies;
+const formatRecord = (wins: number, losses: number, ties: number) =>
+  `${wins}-${losses}${ties ? `-${ties}` : ''}`;
+const allSeasonBrRecord = (standing: TeamStanding) =>
+  formatRecord(standing.allSeasonBrWins, standing.allSeasonBrLosses, standing.allSeasonBrTies);
+const battleRoyaleRecord = (standing: TeamStanding) =>
+  formatRecord(standing.medianWins, standing.medianLosses, standing.medianTies);
 const parlayRecord = (standing: TeamStanding) => `${standing.parlayWins}-${standing.parlayLosses}${
   standing.parlayPushes ? `-${standing.parlayPushes}` : ''
 }`;
@@ -415,7 +437,7 @@ const averageCuckRank = (standing: TeamStanding) => cuckRank(
                 <th class="px-4 py-3">Team</th>
                 <th class="px-4 py-3 text-center">Record</th>
                 <th class="px-4 py-3 text-center">Matchup</th>
-                <th class="px-4 py-3 text-center">BR</th>
+                <th class="px-4 py-3 text-center">BR W12–14 (all-season BR)</th>
                 <th class="px-4 py-3 text-center">Shotguns</th>
                 <th v-if="hasParlayMetrics" class="px-4 py-3 text-center">Parlay</th>
                 <th v-if="hasParlayMetrics" class="px-4 py-3 text-center">Avg Cuck</th>
@@ -448,7 +470,8 @@ const averageCuckRank = (standing: TeamStanding) => cuckRank(
                   {{ standing.matchupWins }}-{{ standing.matchupLosses }}<span v-if="standing.matchupTies">-{{ standing.matchupTies }}</span>
                 </td>
                 <td class="px-4 py-4 text-center tabular-nums">
-                  {{ standing.medianWins }}-{{ standing.medianLosses }}<span v-if="standing.medianTies">-{{ standing.medianTies }}</span>
+                  <span class="font-bold">{{ battleRoyaleRecord(standing) }}</span>
+                  <span class="text-slate-500"> ({{ allSeasonBrRecord(standing) }})</span>
                 </td>
                 <td class="px-4 py-4 text-center">
                   <span class="inline-flex items-center gap-1.5 font-semibold tabular-nums text-emerald-700">
@@ -506,9 +529,10 @@ const averageCuckRank = (standing: TeamStanding) => cuckRank(
               </p>
             </div>
             <div class="rounded-md bg-slate-50 p-1.5">
-              <p class="text-xs text-slate-500">BR</p>
+              <p class="text-xs text-slate-500">BR W12–14 (all-season)</p>
               <p class="mt-0.5 text-sm font-semibold tabular-nums text-slate-800">
-                {{ standing.medianWins }}-{{ standing.medianLosses }}<span v-if="standing.medianTies">-{{ standing.medianTies }}</span>
+                <span class="font-bold">{{ battleRoyaleRecord(standing) }}</span>
+                <span class="text-slate-500"> ({{ allSeasonBrRecord(standing) }})</span>
               </p>
             </div>
             <div class="rounded-md bg-slate-50 p-1.5">
