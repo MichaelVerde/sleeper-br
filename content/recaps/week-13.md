@@ -36,7 +36,7 @@ At the other end, Griff posted the low score at 77.82. Brock Purdy's 29.32 could
 
 Jaynaan's 104.68 made it two straight Battle Royale wins. After scoring 69.24 and 62.76 in Weeks 10 and 11, the commissioner has returned to triple digits and reclaimed his emergency scoring powers.
 
-Tom finished 10th with 84.14. The sovereign wealth fund has already clinched, but a 965-FAAB portfolio taking a market correction this late in the season still deserves a board meeting.
+Tom finished 10th with 84.14.
 
 ## Monday Night Moved the Cut Line
 
@@ -95,7 +95,7 @@ The league settings confirm **six playoff teams**, with the playoffs beginning i
 | 7 | Jaynaan | 7–6 | 1,292.28 | First out |
 | 8 | Holden | 6–7 | 1,360.56 | Needs help |
 
-The other four managers are eliminated: Verde and Mark can finish no better than 6–8; Aron can reach only 4–10; Gav can reach only 3–11. Mark is out despite having 1,505.06 points for, the league’s fourth-highest total. The standings remain unmoved by his very loud argument that he deserved better.
+The other four managers are eliminated: Verde and Mark can finish no better than 6–8; Aron can reach only 4–10; Gav can reach only 3–11. Verde is out despite having 1,505.06 points for, the league’s fourth-highest total. The standings remain unmoved by his very loud argument that he deserved better.
 
 Gav has now lost six straight. At this point the streak has outlasted the playoff dream and is applying for its own roster spot.
 
