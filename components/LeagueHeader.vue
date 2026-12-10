@@ -9,6 +9,7 @@ import {
   Swords,
   TicketCheck,
   Trophy,
+  Users,
   X
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
@@ -17,7 +18,7 @@ import { MAIN_LEAGUE_ID } from '~/lib/parlay';
 const props = defineProps<{
   leagueId: string;
   leagueName?: string;
-  active: 'battle-royale' | 'standings' | 'shotguns' | 'keepers' | 'parlay' | 'recap';
+  active: 'battle-royale' | 'matchups' | 'standings' | 'shotguns' | 'keepers' | 'parlay' | 'recap';
   week?: number;
   currentWeek?: number;
 }>();
@@ -29,6 +30,7 @@ defineEmits<{
 
 const baseItems = [
   { id: 'battle-royale', label: 'Battle Royale', path: '', icon: Swords },
+  { id: 'matchups', label: 'Matchups', path: '/matchups', icon: Users },
   { id: 'shotguns', label: 'Shotguns', path: '/shotguns', icon: Beer },
   { id: 'standings', label: 'Standings', path: '/standings', icon: Trophy }
 ] as const;

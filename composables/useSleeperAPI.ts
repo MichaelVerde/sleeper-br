@@ -6,6 +6,7 @@ import type {
   NFLPlayer,
   NFLSeasonInfo,
   Roster,
+  SleeperBracketMatchup,
   SleeperTransaction,
   StarterBreakdown,
   User
@@ -261,6 +262,20 @@ export const useSleeper = () => {
     );
   };
 
+  const getWinnersBracket = async (leagueId: string): Promise<SleeperBracketMatchup[]> => {
+    return fetchJson<SleeperBracketMatchup[]>(
+      `${BASE_URL}/league/${leagueId}/winners_bracket`,
+      'No winners bracket data returned'
+    );
+  };
+
+  const getLosersBracket = async (leagueId: string): Promise<SleeperBracketMatchup[]> => {
+    return fetchJson<SleeperBracketMatchup[]>(
+      `${BASE_URL}/league/${leagueId}/losers_bracket`,
+      'No losers bracket data returned'
+    );
+  };
+
   const getNFLPlayers = async (): Promise<Record<string, NFLPlayer>> => {
     if (!nflPlayersPromise) {
       nflPlayersPromise = fetchJson<Record<string, NFLPlayer>>(
@@ -491,6 +506,8 @@ export const useSleeper = () => {
     getNFLState,
     getDraftPicks,
     getTransactions,
+    getWinnersBracket,
+    getLosersBracket,
     getNFLPlayers,
     getNFLPlayerPositions,
     getPlayerStats,

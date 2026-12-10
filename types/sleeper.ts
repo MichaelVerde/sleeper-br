@@ -132,3 +132,17 @@ export interface SleeperTransaction {
   adds?: Record<string, number> | null;
   drops?: Record<string, number> | null;
 }
+
+export type SleeperBracketSlot = number | { w?: number; l?: number } | null;
+
+export interface SleeperBracketMatchup {
+  r: number;
+  m: number;
+  t1: SleeperBracketSlot;
+  t2: SleeperBracketSlot;
+  t1_from?: SleeperBracketSlot;
+  t2_from?: SleeperBracketSlot;
+  w?: number;
+  l?: number;
+  p?: number;
+}
