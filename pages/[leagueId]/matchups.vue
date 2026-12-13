@@ -770,7 +770,16 @@ onUnmounted(() => {
                     {{ starter.position || '—' }}<img :src="starterImage(starter)" :alt="starterName(starter)" class="absolute inset-0 h-full w-full bg-slate-100 object-contain" :class="starter.position === 'DEF' ? 'p-1.5' : 'object-cover object-top'" loading="lazy" @error="hideBrokenImage" />
                   </span>
                   <div class="min-w-0" :class="teamIndex === 1 ? 'order-1 text-right sm:order-2' : 'order-2'">
-                    <p class="truncate text-[11px] font-bold text-slate-900 sm:text-sm">{{ starterName(starter) }}</p>
+                    <div class="flex min-w-0 items-center gap-1" :class="teamIndex === 1 ? 'justify-end' : ''">
+                      <p class="truncate text-[11px] font-bold text-slate-900 sm:text-sm">{{ starterName(starter) }}</p>
+                      <span
+                        v-if="starter.custom_bonus_points"
+                        class="inline-flex flex-none rounded-full bg-fuchsia-100 px-1 py-0.5 text-[8px] font-black uppercase tracking-wide text-fuchsia-700 ring-1 ring-inset ring-fuchsia-200 sm:px-1.5 sm:text-[9px]"
+                        title="QB tackle bonus included in live and projected points"
+                      >
+                        +{{ starter.custom_bonus_points.toFixed(0) }} QB TKL
+                      </span>
+                    </div>
                     <p class="truncate text-[9px] text-slate-500 sm:text-[11px]">
                       {{ starterMatchup(starter) }}
                       <span v-if="starter.game_state === 'upcoming' && starterKickoff(starter)" class="font-semibold text-sky-700"> · {{ starterKickoff(starter) }}</span>

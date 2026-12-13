@@ -595,7 +595,16 @@ onUnmounted(() => {
                         />
                       </span>
                       <div class="min-w-0">
-                        <p class="truncate text-sm font-bold text-slate-900">{{ starterName(starter) }}</p>
+                        <div class="flex min-w-0 items-center gap-1.5">
+                          <p class="truncate text-sm font-bold text-slate-900">{{ starterName(starter) }}</p>
+                          <span
+                            v-if="starter.custom_bonus_points"
+                            class="inline-flex flex-none rounded-full bg-fuchsia-100 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-fuchsia-700 ring-1 ring-inset ring-fuchsia-200"
+                            title="QB tackle bonus included in live and projected points"
+                          >
+                            +{{ starter.custom_bonus_points.toFixed(0) }} QB TKL
+                          </span>
+                        </div>
                         <p class="truncate text-xs text-slate-500">
                           {{ starterMatchup(starter) }}
                           <span v-if="starter.game_state === 'upcoming' && starterKickoff(starter)" class="font-semibold text-sky-700">
