@@ -3,6 +3,7 @@ import {
   Beer,
   ChevronLeft,
   ChevronRight,
+  Crosshair,
   Menu,
   Newspaper,
   ShieldCheck,
@@ -18,7 +19,7 @@ import { MAIN_LEAGUE_ID } from '~/lib/parlay';
 const props = defineProps<{
   leagueId: string;
   leagueName?: string;
-  active: 'battle-royale' | 'matchups' | 'standings' | 'shotguns' | 'keepers' | 'parlay' | 'recap';
+  active: 'battle-royale' | 'matchups' | 'standings' | 'shotguns' | 'qb-tackles' | 'keepers' | 'parlay' | 'recap';
   week?: number;
   currentWeek?: number;
 }>();
@@ -32,6 +33,7 @@ const baseItems = [
   { id: 'battle-royale', label: 'Battle Royale', path: '', icon: Swords },
   { id: 'matchups', label: 'Matchups', path: '/matchups', icon: Users },
   { id: 'shotguns', label: 'Shotguns', path: '/shotguns', icon: Beer },
+  { id: 'qb-tackles', label: 'QB Tackles', path: '/qb-tackles', icon: Crosshair },
   { id: 'standings', label: 'Standings', path: '/standings', icon: Trophy }
 ] as const;
 
