@@ -4,9 +4,8 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { isGameFinal, useSleeper } from '~/composables/useSleeperAPI';
 import type { Game, PlayerStats } from '~/composables/useGraphQL';
+import { QB_TACKLE_POINTS } from '~/lib/scoring';
 import type { LeagueInfo, NFLPlayer, NFLSeasonInfo, Roster, User } from '~/types/sleeper';
-
-const POINTS_PER_TACKLE = 5;
 
 interface QBTackleEntry {
   playerId: string;
@@ -118,7 +117,7 @@ const loadWeek = async () => {
               || playerId,
             nflTeam,
             tackles,
-            points: tackles * POINTS_PER_TACKLE,
+            points: tackles * QB_TACKLE_POINTS,
             gameState: viewingFutureWeek
               ? 'upcoming'
               : isGameFinal(game) ? 'final' : hasStarted ? 'live' : 'upcoming'
@@ -132,7 +131,7 @@ const loadWeek = async () => {
         user: currentRoster ? userById.get(currentRoster.owner_id) : undefined,
         quarterbacks,
         tackles,
-        points: tackles * POINTS_PER_TACKLE
+        points: tackles * QB_TACKLE_POINTS
       };
     });
   } catch (error) {
@@ -177,7 +176,7 @@ const sortedTeams = computed(() => [...teams.value].sort((a, b) => (
   b.points - a.points || teamName(a).localeCompare(teamName(b))
 )));
 const totalTackles = computed(() => teams.value.reduce((total, team) => total + team.tackles, 0));
-const totalPoints = computed(() => totalTackles.value * POINTS_PER_TACKLE);
+const totalPoints = computed(() => totalTackles.value * QB_TACKLE_POINTS);
 
 const statusLabel = (quarterback: QBTackleEntry) => {
   if (quarterback.gameState === 'live') return 'Live';

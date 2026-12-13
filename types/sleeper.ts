@@ -110,6 +110,7 @@ export interface StarterBreakdown {
   seconds_remaining: number;
   live_points: number;
   projected_points: number;
+  custom_bonus_points?: number;
   variance: number;
 }
 

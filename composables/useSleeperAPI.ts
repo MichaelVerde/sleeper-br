@@ -11,6 +11,7 @@ import type {
   StarterBreakdown,
   User
 } from '~/types/sleeper';
+import { QB_TACKLE_POINTS } from '~/lib/scoring';
 import type { Game, PlayerStats } from './useGraphQL';
 
 const BASE_URL = 'https://api.sleeper.app/v1';
@@ -419,12 +420,22 @@ export const useSleeper = () => {
         const player = playersById[playerId];
         const live = liveByPlayer.get(playerId);
         const projection = projectionsByPlayer.get(playerId);
+        const isDefense = /^[a-zA-Z]+$/.test(String(playerId));
+        const position = isDefense
+          ? 'DEF'
+          : (player?.position || player?.fantasy_positions?.[0] || '');
         const officialPlayerPoints = suppressActualScores
           ? undefined
           : getMatchupPlayerPoints(matchup, playerId, starterIndex);
-        const livePoints = suppressActualScores
+        const baseLivePoints = suppressActualScores
           ? 0
           : officialPlayerPoints ?? Number(live?.stats?.pts_half_ppr ?? 0);
+        const qbTackleBonus = !suppressActualScores
+          && matchup.custom_points == null
+          && position === 'QB'
+          ? Number(live?.stats?.idp_tkl ?? 0) * QB_TACKLE_POINTS
+          : 0;
+        const livePoints = baseLivePoints + qbTackleBonus;
         const projectedPoints = Number(projection?.stats?.pts_half_ppr ?? 0);
         const team = live?.team || projection?.team || player?.team
           || (/^[a-zA-Z]+$/.test(String(playerId)) ? String(playerId).toUpperCase() : undefined);
@@ -445,13 +456,10 @@ export const useSleeper = () => {
           ? 'final'
           : gameHasStarted ? 'live' : 'upcoming';
         const secondsRemaining = getSecondsRemaining(game);
-        const isDefense = /^[a-zA-Z]+$/.test(String(playerId));
-        const position = isDefense
-          ? 'DEF'
-          : (player?.position || player?.fantasy_positions?.[0] || '');
-        const dynamicProjection = playerGameIsFinal || scoresAreFinal
-          ? livePoints
-          : calculateLiveProjection(livePoints, projectedPoints, secondsRemaining, isDefense);
+        const baseDynamicProjection = playerGameIsFinal || scoresAreFinal
+          ? baseLivePoints
+          : calculateLiveProjection(baseLivePoints, projectedPoints, secondsRemaining, isDefense);
+        const dynamicProjection = baseDynamicProjection + qbTackleBonus;
         const opponent = live?.opponent || projection?.opponent
           || (game?.metadata && team
             ? game.metadata.home_team === team
@@ -471,6 +479,7 @@ export const useSleeper = () => {
           missingStats: !live && !projection,
           live_points: livePoints,
           projected_points: dynamicProjection,
+          custom_bonus_points: qbTackleBonus,
           variance: playerGameIsFinal || scoresAreFinal
             ? 0
             : calculatePlayerVariance(dynamicProjection, position, secondsRemaining)
@@ -480,11 +489,19 @@ export const useSleeper = () => {
       const calculatedLiveTotal = starters.reduce((sum, starter) => sum + starter.live_points, 0);
       const effectiveActualTotal = suppressActualScores ? 0 : effectiveStarterIds.reduce((sum, playerId, starterIndex) => {
         const points = getMatchupPlayerPoints(matchup, playerId, starterIndex);
-        return sum + (points ?? starters[starterIndex]?.live_points ?? 0);
+        const starter = starters[starterIndex];
+        const bonus = starter?.custom_bonus_points ?? 0;
+        const basePoints = points ?? (starter?.live_points ?? 0) - bonus;
+        return sum + basePoints + bonus;
       }, 0);
+      const teamQBTackleBonus = starters.reduce((sum, starter) => (
+        sum + (starter.custom_bonus_points ?? 0)
+      ), 0);
       const officialScore = Number(matchup.points ?? calculatedLiveTotal);
       const liveScore = matchup.custom_points != null ? officialScore : effectiveActualTotal;
-      const finalScore = suppressActualScores ? 0 : scoresAreFinal ? officialScore : liveScore;
+      const finalScore = suppressActualScores
+        ? 0
+        : scoresAreFinal ? officialScore + teamQBTackleBonus : liveScore;
       const startersLiveTotal = finalScore;
       const startersProjectedTotal = scoresAreFinal
         ? finalScore
