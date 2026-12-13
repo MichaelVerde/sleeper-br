@@ -7,7 +7,7 @@ import {
   Trophy,
   X
 } from 'lucide-vue-next';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { isGameFinal, useSleeper } from '~/composables/useSleeperAPI';
 import type { Game, PlayerStats } from '~/composables/useGraphQL';
@@ -63,7 +63,11 @@ const NFL_TEAM_NAMES: Record<string, string> = {
 const { getAllGames, getLeagueInfo, getMatchups, getNFLState, getPlayerStats, getRosters, getUsers } = useSleeper();
 const route = useRoute();
 const leagueId = computed(() => route.params.leagueId as string);
-const selectedWeek = ref(1);
+const { week: persistedWeek, initializeWeek } = useSelectedWeek();
+const selectedWeek = computed<number>({
+  get: () => persistedWeek.value ?? 1,
+  set: value => { persistedWeek.value = value; }
+});
 const currentWeek = ref<number>();
 const parlay = computed(() => PARLAYS_BY_WEEK[selectedWeek.value] ?? []);
 const currentLegCount = computed(() => currentParlayLegCount(selectedWeek.value));
@@ -145,15 +149,13 @@ const loadSelectedWeek = async () => {
 };
 
 const decreaseWeek = async () => {
-  if (selectedWeek.value <= 1) return;
+  if (!selectedWeek.value || selectedWeek.value <= 1) return;
   selectedWeek.value--;
-  await loadSelectedWeek();
 };
 
 const increaseWeek = async () => {
-  if (selectedWeek.value >= 18) return;
+  if (!selectedWeek.value || selectedWeek.value >= 18) return;
   selectedWeek.value++;
-  await loadSelectedWeek();
 };
 
 onMounted(async () => {
@@ -165,7 +167,7 @@ onMounted(async () => {
   try {
     const nflState = await getNFLState();
     currentWeek.value = nflState.week;
-    selectedWeek.value = nflState.week;
+    initializeWeek(nflState.week);
 
     [leagueInfo.value, users.value, rosters.value] = await Promise.all([
       getLeagueInfo(leagueId.value),
@@ -173,11 +175,17 @@ onMounted(async () => {
       getRosters(leagueId.value)
     ]);
     await loadSelectedWeek();
+    weekInitialized = true;
   } catch (error) {
     console.error('Error loading parlay:', error);
     errorMessage.value = 'The parlay could not be loaded.';
     loading.value = false;
   }
+});
+
+let weekInitialized = false;
+watch(selectedWeek, () => {
+  if (weekInitialized) loadSelectedWeek();
 });
 
 const evaluatedLegs = computed<EvaluatedLeg[]>(() => {

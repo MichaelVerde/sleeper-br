@@ -43,7 +43,7 @@ const nflState = ref<NFLSeasonInfo>();
 const users = ref<User[]>([]);
 const rosters = ref<Roster[]>([]);
 const players = ref<Record<string, NFLPlayer>>({});
-const week = ref<number>();
+const { week, initializeWeek } = useSelectedWeek();
 const teams = ref<TeamQBTackles[]>([]);
 const loading = ref(true);
 const loadError = ref('');
@@ -106,7 +106,10 @@ const loadWeek = async () => {
                     || candidate.metadata?.away_team === nflTeam
                 ))
               : undefined);
-          const tackles = Number(live?.stats?.idp_tkl ?? 0);
+          const viewingFutureWeek = Number(leagueInfo.value?.season) > Number(nflState.value?.season)
+            || (leagueInfo.value?.season === nflState.value?.season && selectedWeek > (nflState.value?.week ?? selectedWeek));
+          const hasStarted = gameHasStarted(game);
+          const tackles = viewingFutureWeek || !hasStarted ? 0 : Number(live?.stats?.idp_tkl ?? 0);
 
           return {
             playerId,
@@ -116,7 +119,9 @@ const loadWeek = async () => {
             nflTeam,
             tackles,
             points: tackles * POINTS_PER_TACKLE,
-            gameState: isGameFinal(game) ? 'final' : gameHasStarted(game) ? 'live' : 'upcoming'
+            gameState: viewingFutureWeek
+              ? 'upcoming'
+              : isGameFinal(game) ? 'final' : hasStarted ? 'live' : 'upcoming'
           } satisfies QBTackleEntry;
         });
       const currentRoster = currentRosterById.get(matchup.roster_id);
@@ -149,7 +154,9 @@ onMounted(async () => {
       getRosters(leagueId.value),
       getNFLPlayers()
     ]);
-    week.value = nflState.value.week;
+    initializeWeek(nflState.value.week);
+    await loadWeek();
+    weekInitialized = true;
   } catch (error) {
     console.error('Error initializing QB tackle tracker:', error);
     loadError.value = 'Unable to load QB tackles right now.';
@@ -157,7 +164,10 @@ onMounted(async () => {
   }
 });
 
-watch(week, loadWeek);
+let weekInitialized = false;
+watch(week, () => {
+  if (weekInitialized) loadWeek();
+});
 
 function teamName(team: TeamQBTackles) {
   return team.user?.metadata?.team_name ?? team.user?.display_name ?? `Team ${team.rosterId}`;

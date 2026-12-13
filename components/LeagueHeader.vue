@@ -29,23 +29,34 @@ defineEmits<{
   nextWeek: [];
 }>();
 
+const persistedWeek = useState<number | undefined>('selected-week', () => undefined);
+const selectedWeek = computed(() => props.week ?? persistedWeek.value);
+const isPlayoffWeek = computed(() => Boolean(selectedWeek.value && selectedWeek.value >= 15));
+const pageLink = (path: string, weekly: boolean) => ({
+  path: `/${props.leagueId}${path}`,
+  query: weekly && selectedWeek.value ? { week: String(selectedWeek.value) } : undefined
+});
+
 const baseItems = [
-  { id: 'battle-royale', label: 'Battle Royale', path: '', icon: Swords },
-  { id: 'matchups', label: 'Matchups', path: '/matchups', icon: Users },
-  { id: 'shotguns', label: 'Shotguns', path: '/shotguns', icon: Beer },
-  { id: 'qb-tackles', label: 'QB Tackles', path: '/qb-tackles', icon: Crosshair },
-  { id: 'standings', label: 'Standings', path: '/standings', icon: Trophy }
+  { id: 'battle-royale', label: 'Battle Royale', path: '', icon: Swords, weekly: true },
+  { id: 'matchups', label: 'Matchups', path: '/matchups', icon: Users, weekly: true },
+  { id: 'shotguns', label: 'Shotguns', path: '/shotguns', icon: Beer, weekly: true },
+  { id: 'qb-tackles', label: 'QB Tackles', path: '/qb-tackles', icon: Crosshair, weekly: true },
+  { id: 'standings', label: 'Standings', path: '/standings', icon: Trophy, weekly: false }
 ] as const;
 
 const items = computed(() => {
-  if (props.leagueId !== MAIN_LEAGUE_ID) return baseItems;
+  const availableBaseItems = isPlayoffWeek.value
+    ? baseItems.filter(item => item.id !== 'battle-royale')
+    : baseItems;
+  if (props.leagueId !== MAIN_LEAGUE_ID) return availableBaseItems;
 
   const mainLeagueItems = [
-    { id: 'recap', label: 'Recaps', path: '/recaps', icon: Newspaper },
-    { id: 'keepers', label: 'Keepers', path: '/keepers', icon: ShieldCheck },
-    { id: 'parlay', label: 'Parlay', path: '/parlay', icon: TicketCheck }
+    { id: 'recap', label: 'Recaps', path: '/recaps', icon: Newspaper, weekly: false },
+    { id: 'keepers', label: 'Keepers', path: '/keepers', icon: ShieldCheck, weekly: false },
+    { id: 'parlay', label: 'Parlay', path: '/parlay', icon: TicketCheck, weekly: true }
   ];
-  return [...baseItems, ...mainLeagueItems];
+  return [...availableBaseItems, ...mainLeagueItems];
 });
 
 const menuRoot = ref<HTMLDetailsElement>();
@@ -54,7 +65,7 @@ const closeMenu = () => menuRoot.value?.removeAttribute('open');
 
 <template>
   <header class="relative z-50 mb-6 flex items-center gap-2 rounded-2xl bg-slate-900 p-3 text-white shadow-lg shadow-slate-200 sm:gap-3">
-    <NuxtLink :to="`/${leagueId}`" class="min-w-0 flex-1 px-1">
+    <NuxtLink :to="pageLink(isPlayoffWeek ? '/matchups' : '', true)" class="min-w-0 flex-1 px-1">
       <h1 class="truncate text-base font-bold sm:text-lg">{{ leagueName || 'Sleeper League' }}</h1>
     </NuxtLink>
 
@@ -97,7 +108,7 @@ const closeMenu = () => menuRoot.value?.removeAttribute('open');
         <NuxtLink
           v-for="item in items"
           :key="item.id"
-          :to="`/${leagueId}${item.path}`"
+          :to="pageLink(item.path, item.weekly)"
           class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors"
           :class="item.id === active
             ? 'bg-slate-900 text-white'

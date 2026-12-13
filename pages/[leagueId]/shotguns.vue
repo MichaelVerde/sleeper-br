@@ -43,7 +43,7 @@ const nflState = ref<NFLSeasonInfo>();
 const users = ref<User[]>([]);
 const rosters = ref<Roster[]>([]);
 const players = ref<Record<string, NFLPlayer>>({});
-const week = ref<number>();
+const { week, initializeWeek } = useSelectedWeek();
 const teams = ref<TeamShotguns[]>([]);
 const loading = ref(true);
 let loadRequest = 0;
@@ -205,14 +205,19 @@ onMounted(async () => {
       getRosters(leagueId.value),
       getNFLPlayers()
     ]);
-    week.value = nflState.value.week;
+    initializeWeek(nflState.value.week);
+    await loadWeek();
+    weekInitialized = true;
   } catch (error) {
     console.error('Error initializing shotgun tracker:', error);
     loading.value = false;
   }
 });
 
-watch(week, loadWeek);
+let weekInitialized = false;
+watch(week, () => {
+  if (weekInitialized) loadWeek();
+});
 
 const sortedTeams = computed(() => teams.value
   .filter(team => team.incidents.length > 0)

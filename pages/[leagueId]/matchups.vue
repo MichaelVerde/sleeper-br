@@ -5,7 +5,14 @@ import { useRoute } from 'vue-router';
 import { useSleeper } from '~/composables/useSleeperAPI';
 import type { LeagueInfo, Matchup, MatchupResult, NFLPlayer, NFLSeasonInfo, Roster, SleeperBracketMatchup, SleeperBracketSlot, StarterBreakdown, User } from '~/types/sleeper';
 
-interface MatchupTeam { rosterId: number; user?: User; result: MatchupResult }
+type ParticipantStatus = 'confirmed' | 'projected' | 'bye' | 'projected-seed' | 'projected-bye';
+type ProjectedParticipantKind = 'seed' | 'projected' | 'bye';
+interface MatchupTeam {
+  rosterId: number;
+  user?: User;
+  result: MatchupResult;
+  participantStatus?: ParticipantStatus;
+}
 interface MatchupCard {
   id: number;
   teams: MatchupTeam[];
@@ -13,12 +20,19 @@ interface MatchupCard {
   importance: number;
   bracket: 'regular' | 'winners' | 'toilet';
 }
+interface SeedingWeek { week: number; matchups: Matchup[] }
+interface ProjectedSeed { rosterId: number; wins: number; ties: number; pointsFor: number }
 
 const { getLeagueInfo, getMatchups, getUsers, getRosters, getNFLState, getNFLPlayers, getWinnersBracket, getLosersBracket, calculateMatchupProjections } = useSleeper();
 const route = useRoute();
 const router = useRouter();
 const leagueId = computed(() => route.params.leagueId as string);
-const week = ref<number>();
+const parseMatchupId = (value: unknown) => {
+  const rawValue = Array.isArray(value) ? value[0] : value;
+  const parsed = Number(rawValue);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+};
+const { week, initializeWeek } = useSelectedWeek();
 const leagueInfo = ref<LeagueInfo>();
 const nflState = ref<NFLSeasonInfo>();
 const matchups = ref<Matchup[]>([]);
@@ -28,32 +42,47 @@ const projections = ref<MatchupResult[]>([]);
 const playersById = ref<Record<string, NFLPlayer>>({});
 const winnersBracket = ref<SleeperBracketMatchup[]>([]);
 const losersBracket = ref<SleeperBracketMatchup[]>([]);
+const seedingWeeks = ref<SeedingWeek[]>([]);
 const visibleGameStates = ref<Set<StarterBreakdown['game_state']>>(new Set(['upcoming', 'live', 'final']));
-const selectedMatchupId = ref<number>();
+const selectedMatchupId = ref<number | undefined>(parseMatchupId(route.query.matchup));
 const carouselRoot = ref<HTMLElement>();
 const loading = ref(true);
 const refreshing = ref(false);
+const loadError = ref('');
 let timerId: ReturnType<typeof setInterval> | undefined;
 let carouselTimerId: ReturnType<typeof setTimeout> | undefined;
+let loadRequest = 0;
 
 const reloadMatchups = async () => {
   if (!week.value) return;
+  const selectedWeek = week.value;
+  const request = ++loadRequest;
   refreshing.value = true;
+  loadError.value = '';
   try {
-    matchups.value = await getMatchups(leagueId.value, week.value, true);
-    projections.value = await calculateMatchupProjections(
+    const weeklyMatchups = await getMatchups(leagueId.value, selectedWeek, true);
+    const weeklyProjections = await calculateMatchupProjections(
       leagueInfo.value?.season ?? nflState.value?.season ?? String(new Date().getFullYear()),
-      week.value,
-      matchups.value,
+      selectedWeek,
+      weeklyMatchups,
       playersById.value,
       Number(leagueInfo.value?.season) < Number(nflState.value?.season)
-        || (leagueInfo.value?.season === nflState.value?.season && week.value < nflState.value.week)
+        || (leagueInfo.value?.season === nflState.value?.season && selectedWeek < nflState.value.week),
+      Number(leagueInfo.value?.season) > Number(nflState.value?.season)
+        || (leagueInfo.value?.season === nflState.value?.season && selectedWeek > nflState.value.week)
     );
+    if (request !== loadRequest) return;
+    matchups.value = weeklyMatchups;
+    projections.value = weeklyProjections;
   } catch (error) {
+    if (request !== loadRequest) return;
     console.error('Error refreshing matchups:', error);
+    loadError.value = error instanceof Error ? error.message : 'Unknown matchup loading error';
   } finally {
-    loading.value = false;
-    refreshing.value = false;
+    if (request === loadRequest) {
+      loading.value = false;
+      refreshing.value = false;
+    }
   }
 };
 
@@ -68,15 +97,27 @@ onMounted(async () => {
       getWinnersBracket(leagueId.value).catch(() => []),
       getLosersBracket(leagueId.value).catch(() => [])
     ]);
-    week.value = nflState.value.week;
+    seedingWeeks.value = await Promise.all(
+      Array.from({ length: 14 }, (_, index) => index + 1).map(async seedingWeek => ({
+        week: seedingWeek,
+        matchups: await getMatchups(leagueId.value, seedingWeek).catch(() => [])
+      }))
+    );
+    initializeWeek(nflState.value.week);
+    await reloadMatchups();
+    weekInitialized = true;
     timerId = setInterval(reloadMatchups, 60000);
   } catch (error) {
     console.error('Error fetching league data:', error);
     await router.replace('/');
   }
 });
+let weekInitialized = false;
 watch(week, () => {
+  if (!weekInitialized) return;
   selectedMatchupId.value = undefined;
+  matchups.value = [];
+  projections.value = [];
   reloadMatchups();
 });
 
@@ -107,6 +148,16 @@ const resolveBracketSlot = (
 };
 
 const playoffWeekStart = computed(() => Number(leagueInfo.value?.settings?.playoff_week_start ?? 0));
+const regularSeasonFinal = computed(() => Boolean(
+  leagueInfo.value && nflState.value && (
+    Number(leagueInfo.value.season) < Number(nflState.value.season)
+      || (leagueInfo.value.season === nflState.value.season && (
+        Number(leagueInfo.value.settings?.last_scored_leg ?? 0) >= 14
+          || nflState.value.week > 14
+      ))
+  )
+));
+const isBattleRoyaleWeek = computed(() => Boolean(week.value && week.value >= 12 && week.value <= 14));
 const playoffRound = computed(() => (
   week.value && playoffWeekStart.value && week.value >= playoffWeekStart.value
     ? week.value - playoffWeekStart.value + 1
@@ -151,7 +202,119 @@ const bracketNodeDetails = (
   return { label: `Toilet Bowl Round ${node.r}`, importance: 1100 + node.r };
 };
 
+const projectedSeeds = computed<ProjectedSeed[]>(() => {
+  const seedsByRoster = new Map(rosters.value.map(roster => [roster.roster_id, {
+    rosterId: roster.roster_id,
+    wins: 0,
+    ties: 0,
+    pointsFor: 0
+  }]));
+
+  for (const { week: seedingWeek, matchups: weeklyMatchups } of seedingWeeks.value) {
+    for (const matchup of weeklyMatchups) {
+      const seed = seedsByRoster.get(matchup.roster_id);
+      if (seed) seed.pointsFor += Number(matchup.points ?? 0);
+    }
+
+    if (seedingWeek <= 11) {
+      const matchupGroups = new Map<number, Matchup[]>();
+      for (const matchup of weeklyMatchups) {
+        matchupGroups.set(matchup.matchup_id, [
+          ...(matchupGroups.get(matchup.matchup_id) ?? []),
+          matchup
+        ]);
+      }
+      for (const group of matchupGroups.values()) {
+        if (group.length !== 2) continue;
+        const [first, second] = group;
+        const firstSeed = seedsByRoster.get(first.roster_id);
+        const secondSeed = seedsByRoster.get(second.roster_id);
+        if (!firstSeed || !secondSeed) continue;
+        if (first.points > second.points) firstSeed.wins++;
+        else if (second.points > first.points) secondSeed.wins++;
+        else {
+          firstSeed.ties++;
+          secondSeed.ties++;
+        }
+      }
+      continue;
+    }
+
+    const scores = weeklyMatchups.map(matchup => Number(matchup.points ?? 0)).sort((a, b) => a - b);
+    if (!scores.length) continue;
+    const middle = Math.floor(scores.length / 2);
+    const median = scores.length % 2
+      ? scores[middle]
+      : (scores[middle - 1] + scores[middle]) / 2;
+    for (const matchup of weeklyMatchups) {
+      const seed = seedsByRoster.get(matchup.roster_id);
+      if (!seed) continue;
+      if (matchup.points > median) seed.wins++;
+      else if (matchup.points === median) seed.ties++;
+    }
+  }
+
+  return [...seedsByRoster.values()].sort((a, b) => (
+    b.wins - a.wins || b.ties - a.ties || b.pointsFor - a.pointsFor || a.rosterId - b.rosterId
+  ));
+});
+
+const projectedPlayoffCards = (
+  round: number,
+  resultsByRoster: Map<number, MatchupResult>
+): MatchupCard[] => {
+  const seedRoster = (seed: number) => projectedSeeds.value[seed - 1]?.rosterId;
+  const roundPairings = {
+    1: [
+      { seeds: [3, 6], statuses: ['seed', 'seed'], label: 'Projected Quarterfinal', importance: 1800, bracket: 'winners' as const },
+      { seeds: [4, 5], statuses: ['seed', 'seed'], label: 'Projected Quarterfinal', importance: 1799, bracket: 'winners' as const },
+      { seeds: [9, 12], statuses: ['seed', 'seed'], label: 'Projected Toilet Bowl Quarterfinal', importance: 1200, bracket: 'toilet' as const },
+      { seeds: [10, 11], statuses: ['seed', 'seed'], label: 'Projected Toilet Bowl Quarterfinal', importance: 1199, bracket: 'toilet' as const }
+    ],
+    2: [
+      { seeds: [1, 4], statuses: ['bye', 'projected'], label: 'Projected Semifinal', importance: 2000, bracket: 'winners' as const },
+      { seeds: [2, 3], statuses: ['bye', 'projected'], label: 'Projected Semifinal', importance: 1999, bracket: 'winners' as const },
+      { seeds: [7, 12], statuses: ['bye', 'projected'], label: 'Projected Toilet Bowl Semifinal', importance: 1300, bracket: 'toilet' as const },
+      { seeds: [8, 11], statuses: ['bye', 'projected'], label: 'Projected Toilet Bowl Semifinal', importance: 1299, bracket: 'toilet' as const }
+    ],
+    3: [
+      { seeds: [1, 2], statuses: ['projected', 'projected'], label: 'Projected Championship', importance: 3000, bracket: 'winners' as const },
+      { seeds: [11, 12], statuses: ['projected', 'projected'], label: 'Projected Toilet Bowl', importance: 1500, bracket: 'toilet' as const }
+    ]
+  }[round as 1 | 2 | 3] ?? [];
+
+  return roundPairings.flatMap((pairing, index) => {
+    const teams = pairing.seeds.flatMap((seed, seedIndex) => {
+      const rosterId = seedRoster(seed);
+      const result = rosterId === undefined ? undefined : resultsByRoster.get(rosterId);
+      if (rosterId === undefined || !result) return [];
+      const roster = rostersById.value.get(rosterId);
+      return [{
+        rosterId,
+        user: roster ? usersById.value.get(roster.owner_id) : undefined,
+        result,
+        participantStatus: (() => {
+          const kind = pairing.statuses[seedIndex] as ProjectedParticipantKind;
+          if (kind === 'seed') return regularSeasonFinal.value ? 'confirmed' : 'projected-seed';
+          if (kind === 'bye') return regularSeasonFinal.value ? 'bye' : 'projected-bye';
+          return 'projected';
+        })()
+      } satisfies MatchupTeam];
+    });
+    if (teams.length !== 2) return [];
+    return [{
+      id: (pairing.bracket === 'winners' ? 2000 : 3000) + round * 10 + index,
+      teams,
+      label: pairing.label,
+      importance: pairing.importance,
+      bracket: pairing.bracket
+    } satisfies MatchupCard];
+  }).sort((a, b) => b.importance - a.importance || a.id - b.id);
+};
+
 const matchupCards = computed<MatchupCard[]>(() => {
+  if (isBattleRoyaleWeek.value) return [];
+
   const resultsByRoster = new Map(projections.value.map(result => [result.roster_id, result]));
 
   if (playoffRound.value !== undefined) {
@@ -161,20 +324,35 @@ const matchupCards = computed<MatchupCard[]>(() => {
     ].flatMap(bracket => {
       const nodesByMatchup = new Map(bracket.nodes.map(node => [node.m, node]));
       return bracket.nodes
-        .filter(node => node.r === playoffRound.value)
+        .filter(node => (
+          node.r === playoffRound.value
+            && (node.p === undefined || node.p === 1)
+        ))
         .map(node => {
-          const rosterIds = [
-            bracketParticipant(node, 't1', nodesByMatchup),
-            bracketParticipant(node, 't2', nodesByMatchup)
-          ].filter((rosterId): rosterId is number => rosterId !== undefined);
-          const teams = [...new Set(rosterIds)].flatMap(rosterId => {
+          const participants = (['t1', 't2'] as const).flatMap(side => {
+            const rosterId = bracketParticipant(node, side, nodesByMatchup);
+            if (rosterId === undefined) return [];
+            const directParticipant = typeof node[side] === 'number';
+            const participantStatus: ParticipantStatus = regularSeasonFinal.value
+              ? node.r > 1 && directParticipant ? 'bye' : 'confirmed'
+              : node.r > 1 && directParticipant ? 'projected-bye' : 'projected-seed';
+            return [{
+              rosterId,
+              status: participantStatus
+            } satisfies { rosterId: number; status: ParticipantStatus }];
+          });
+          const teams = participants.filter((participant, index) => (
+            participants.findIndex(candidate => candidate.rosterId === participant.rosterId) === index
+          )).flatMap(participant => {
+            const { rosterId } = participant;
             const result = resultsByRoster.get(rosterId);
             if (!result) return [];
             const roster = rostersById.value.get(rosterId);
             return [{
               rosterId,
               user: roster ? usersById.value.get(roster.owner_id) : undefined,
-              result
+              result,
+              participantStatus: participant.status
             } as MatchupTeam];
           });
           if (!teams.length) return undefined;
@@ -190,7 +368,10 @@ const matchupCards = computed<MatchupCard[]>(() => {
         .filter((card): card is MatchupCard => card !== undefined);
     });
 
-    return bracketCards.sort((a, b) => b.importance - a.importance || a.id - b.id);
+    if (bracketCards.length && bracketCards.every(card => card.teams.length === 2)) {
+      return bracketCards.sort((a, b) => b.importance - a.importance || a.id - b.id);
+    }
+    return projectedPlayoffCards(playoffRound.value, resultsByRoster);
   }
 
   const cards = new Map<number, MatchupTeam[]>();
@@ -213,11 +394,30 @@ const matchupCards = computed<MatchupCard[]>(() => {
     .sort((a, b) => b.importance - a.importance || a.id - b.id);
 });
 
+const syncMatchupQuery = (matchupId: number | undefined) => {
+  if (!matchupId || parseMatchupId(route.query.matchup) === matchupId) return;
+  void router.replace({
+    query: {
+      ...route.query,
+      matchup: String(matchupId)
+    }
+  });
+};
+
 watch(matchupCards, cards => {
-  if (!cards.some(card => card.id === selectedMatchupId.value)) {
-    selectedMatchupId.value = cards[0]?.id;
-    nextTick(() => carouselRoot.value?.scrollTo({ left: 0 }));
-  }
+  const linkedMatchupId = parseMatchupId(route.query.matchup);
+  const nextMatchupId = cards.some(card => card.id === linkedMatchupId)
+    ? linkedMatchupId
+    : cards.some(card => card.id === selectedMatchupId.value)
+      ? selectedMatchupId.value
+      : cards[0]?.id;
+  selectedMatchupId.value = nextMatchupId;
+  syncMatchupQuery(nextMatchupId);
+  nextTick(() => {
+    if (!nextMatchupId) return;
+    carouselRoot.value?.querySelector<HTMLElement>(`[data-matchup-id="${nextMatchupId}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  });
 });
 const selectedMatchup = computed(() => matchupCards.value.find(card => card.id === selectedMatchupId.value));
 
@@ -254,6 +454,20 @@ const winProbability = (card: MatchupCard, teamIndex: number) => {
 };
 const teamName = (team: MatchupTeam) => team.user?.metadata?.team_name ?? (team.user ? `Team ${team.user.display_name}` : `Roster ${team.rosterId}`);
 const managerName = (team: MatchupTeam) => team.user?.display_name ?? `Roster ${team.rosterId}`;
+const participantStatusLabel = (team: MatchupTeam) => ({
+  confirmed: 'Confirmed',
+  projected: 'Projected',
+  bye: 'Bye · Confirmed',
+  'projected-seed': 'Projected seed · Live standings',
+  'projected-bye': 'Projected bye · Live standings'
+}[team.participantStatus ?? 'confirmed']);
+const participantStatusClass = (team: MatchupTeam) => ({
+  confirmed: 'bg-emerald-100 text-emerald-700 ring-emerald-200',
+  projected: 'bg-violet-100 text-violet-700 ring-violet-200',
+  bye: 'bg-sky-100 text-sky-700 ring-sky-200',
+  'projected-seed': 'bg-amber-100 text-amber-800 ring-amber-200',
+  'projected-bye': 'bg-amber-100 text-amber-800 ring-amber-200'
+}[team.participantStatus ?? 'confirmed']);
 const getAvatarUrl = (team: MatchupTeam) => {
   const avatar = team.user?.metadata?.avatar ?? team.user?.avatar;
   return avatar ? (avatar.startsWith('http') ? avatar : `https://sleepercdn.com/avatars/${avatar}`) : undefined;
@@ -261,11 +475,22 @@ const getAvatarUrl = (team: MatchupTeam) => {
 
 const selectMatchup = async (matchupId: number, scroll = true) => {
   selectedMatchupId.value = matchupId;
+  syncMatchupQuery(matchupId);
   if (!scroll) return;
   await nextTick();
   carouselRoot.value?.querySelector<HTMLElement>(`[data-matchup-id="${matchupId}"]`)
     ?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
 };
+watch(() => route.query.matchup, value => {
+  const matchupId = parseMatchupId(value);
+  if (
+    matchupId
+      && matchupId !== selectedMatchupId.value
+      && matchupCards.value.some(card => card.id === matchupId)
+  ) {
+    void selectMatchup(matchupId);
+  }
+});
 const moveMatchup = (direction: -1 | 1) => {
   if (!matchupCards.value.length) return;
   const current = Math.max(0, matchupCards.value.findIndex(card => card.id === selectedMatchupId.value));
@@ -467,7 +692,17 @@ onUnmounted(() => {
                     {{ managerName(team).slice(0, 2).toUpperCase() }}
                     <img v-if="getAvatarUrl(team)" :src="getAvatarUrl(team)" :alt="managerName(team)" class="absolute inset-0 h-full w-full object-cover" />
                   </span>
-                  <div class="min-w-0"><p class="truncate text-xs font-bold text-slate-900 sm:text-base">{{ teamName(team) }}</p><p class="truncate text-[10px] text-slate-500">@{{ managerName(team) }}</p></div>
+                  <div class="min-w-0">
+                    <p class="truncate text-xs font-bold text-slate-900 sm:text-base">{{ teamName(team) }}</p>
+                    <p class="truncate text-[10px] text-slate-500">@{{ managerName(team) }}</p>
+                    <span
+                      v-if="card.bracket !== 'regular'"
+                      class="mt-1 inline-flex rounded-full px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide ring-1 ring-inset sm:text-[9px]"
+                      :class="participantStatusClass(team)"
+                    >
+                      {{ participantStatusLabel(team) }}
+                    </span>
+                  </div>
                 </div>
                 <div class="mt-3 flex items-end gap-2" :class="teamIndex === 1 ? 'flex-row-reverse justify-start' : ''">
                   <p class="text-2xl font-black tabular-nums sm:text-3xl" :class="teamIndex === 0 ? 'text-blue-950' : 'text-emerald-950'">{{ team.result.starters_live_total.toFixed(2) }}</p>
@@ -515,7 +750,16 @@ onUnmounted(() => {
       >
         <div class="grid grid-cols-2 divide-x divide-slate-200">
           <article v-for="(team, teamIndex) in selectedMatchup.teams" :key="team.rosterId" class="min-w-0">
-            <h2 class="truncate border-b border-slate-200 px-2 py-2 text-center text-[10px] font-black uppercase tracking-[0.1em] sm:px-3 sm:text-xs" :class="teamIndex === 0 ? 'text-blue-700' : 'text-emerald-700'">{{ teamName(team) }}</h2>
+            <header class="border-b border-slate-200 px-2 py-2 text-center sm:px-3">
+              <h2 class="truncate text-[10px] font-black uppercase tracking-[0.1em] sm:text-xs" :class="teamIndex === 0 ? 'text-blue-700' : 'text-emerald-700'">{{ teamName(team) }}</h2>
+              <span
+                v-if="selectedMatchup.bracket !== 'regular'"
+                class="mt-1 inline-flex rounded-full px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide ring-1 ring-inset sm:text-[9px]"
+                :class="participantStatusClass(team)"
+              >
+                {{ participantStatusLabel(team) }}
+              </span>
+            </header>
             <div class="flex flex-col gap-1.5 bg-slate-50/70 p-1.5 sm:p-3">
               <template v-for="(starter, starterIndex) in visibleStarters(team)" :key="`${starter.player_id}-${starterIndex}`">
                 <div v-if="starterIndex === 0 || starter.game_state !== visibleStarters(team)[starterIndex - 1]?.game_state" class="flex items-center gap-1 px-1 pb-0.5 pt-1 text-[9px] font-black uppercase tracking-[0.12em] text-slate-500 sm:text-[10px]" :class="teamIndex === 1 ? 'justify-end' : ''">
@@ -554,7 +798,19 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <section v-else class="rounded-2xl bg-white p-10 text-center shadow-sm ring-1 ring-slate-200"><p class="font-bold text-slate-700">No matchups found for Week {{ week }}.</p><p class="mt-1 text-sm text-slate-500">Try another week using the controls above.</p></section>
+      <section v-else class="rounded-2xl bg-white p-10 text-center shadow-sm ring-1 ring-slate-200">
+        <p class="font-bold text-slate-700">
+          {{ loadError || (isBattleRoyaleWeek ? `Week ${week} uses Battle Royale scoring.` : `No matchups found for Week ${week}.`) }}
+        </p>
+        <NuxtLink
+          v-if="isBattleRoyaleWeek"
+          :to="{ path: `/${leagueId}`, query: { week: String(week) } }"
+          class="mt-2 inline-flex text-sm font-semibold text-blue-600 hover:text-blue-700"
+        >
+          View Battle Royale
+        </NuxtLink>
+        <p v-else class="mt-1 text-sm text-slate-500">Try another week using the controls above.</p>
+      </section>
     </div>
   </main>
 </template>

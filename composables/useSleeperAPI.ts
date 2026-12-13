@@ -367,12 +367,21 @@ export const useSleeper = () => {
     week: number,
     matchups: Matchup[],
     playersById: Record<string, NFLPlayer>,
-    isHistoricalWeek = false
+    isHistoricalWeek = false,
+    isFutureWeek = false
   ): Promise<MatchupResult[]> => {
     const [games, stats] = await Promise.all([
       getAllGames(season, week),
       getAllProjections(season, week, matchups)
     ]);
+    const weekHasStarted = games.some(game => Boolean(
+      game?.metadata?.has_started
+        || game?.metadata?.is_in_progress
+        || isGameFinal(game)
+        || (game?.start_time && Number(game.start_time) <= Date.now())
+    ));
+    const suppressActualScores = !isHistoricalWeek
+      && (isFutureWeek || (games.length > 0 && !weekHasStarted));
 
     const gamesById = new Map<string, Game>();
     for (const game of games) {
@@ -386,11 +395,11 @@ export const useSleeper = () => {
 
     const liveByPlayer = new Map<string, PlayerStats>();
     for (const live of stats.live) {
-      if (live?.player_id) liveByPlayer.set(String(live.player_id), live);
+      if (!suppressActualScores && live?.player_id) liveByPlayer.set(String(live.player_id), live);
     }
 
     const allGamesFinal = games.length > 0 && games.every(isGameFinal);
-    const scoresAreFinal = isHistoricalWeek || allGamesFinal;
+    const scoresAreFinal = !suppressActualScores && (isHistoricalWeek || allGamesFinal);
 
     const results = matchups.map(matchup => {
       const effectiveStarterIds = matchup.starters.map(playerId => {
@@ -410,8 +419,12 @@ export const useSleeper = () => {
         const player = playersById[playerId];
         const live = liveByPlayer.get(playerId);
         const projection = projectionsByPlayer.get(playerId);
-        const officialPlayerPoints = getMatchupPlayerPoints(matchup, playerId, starterIndex);
-        const livePoints = officialPlayerPoints ?? Number(live?.stats?.pts_half_ppr ?? 0);
+        const officialPlayerPoints = suppressActualScores
+          ? undefined
+          : getMatchupPlayerPoints(matchup, playerId, starterIndex);
+        const livePoints = suppressActualScores
+          ? 0
+          : officialPlayerPoints ?? Number(live?.stats?.pts_half_ppr ?? 0);
         const projectedPoints = Number(projection?.stats?.pts_half_ppr ?? 0);
         const team = live?.team || projection?.team || player?.team
           || (/^[a-zA-Z]+$/.test(String(playerId)) ? String(playerId).toUpperCase() : undefined);
@@ -422,8 +435,8 @@ export const useSleeper = () => {
                   || candidate.metadata?.away_team === team
               ))
             : undefined);
-        const playerGameIsFinal = isGameFinal(game);
-        const gameHasStarted = Boolean(
+        const playerGameIsFinal = !suppressActualScores && isGameFinal(game);
+        const gameHasStarted = !suppressActualScores && Boolean(
           game?.metadata?.has_started
             || game?.metadata?.is_in_progress
             || (game?.start_time && Number(game.start_time) <= Date.now())
@@ -440,9 +453,11 @@ export const useSleeper = () => {
           ? livePoints
           : calculateLiveProjection(livePoints, projectedPoints, secondsRemaining, isDefense);
         const opponent = live?.opponent || projection?.opponent
-          || (game?.metadata?.home_team === team
-            ? game.metadata.away_team
-            : game?.metadata?.home_team);
+          || (game?.metadata && team
+            ? game.metadata.home_team === team
+              ? game.metadata.away_team
+              : game.metadata.home_team
+            : undefined);
 
         return {
           player_id: String(playerId),
@@ -463,13 +478,13 @@ export const useSleeper = () => {
       });
 
       const calculatedLiveTotal = starters.reduce((sum, starter) => sum + starter.live_points, 0);
-      const effectiveActualTotal = effectiveStarterIds.reduce((sum, playerId, starterIndex) => {
+      const effectiveActualTotal = suppressActualScores ? 0 : effectiveStarterIds.reduce((sum, playerId, starterIndex) => {
         const points = getMatchupPlayerPoints(matchup, playerId, starterIndex);
         return sum + (points ?? starters[starterIndex]?.live_points ?? 0);
       }, 0);
       const officialScore = Number(matchup.points ?? calculatedLiveTotal);
       const liveScore = matchup.custom_points != null ? officialScore : effectiveActualTotal;
-      const finalScore = scoresAreFinal ? officialScore : liveScore;
+      const finalScore = suppressActualScores ? 0 : scoresAreFinal ? officialScore : liveScore;
       const startersLiveTotal = finalScore;
       const startersProjectedTotal = scoresAreFinal
         ? finalScore

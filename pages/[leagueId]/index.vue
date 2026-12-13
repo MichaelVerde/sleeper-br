@@ -19,7 +19,7 @@ const route = useRoute();
 const router = useRouter();
 const leagueId = computed(() => route.params.leagueId as string);
 
-const week = ref<number>();
+const { week, initializeWeek } = useSelectedWeek();
 const leagueInfo = ref<LeagueInfo>();
 const nflState = ref<NFLSeasonInfo>();
 const matchups = ref<Matchup[]>([]);
@@ -35,24 +35,42 @@ const visibleGameStates = ref<Set<StarterBreakdown['game_state']>>(new Set([
 ]));
 const loading = ref(true);
 let timerId: ReturnType<typeof setInterval> | undefined;
+let loadRequest = 0;
+
+const redirectToPlayoffMatchups = async () => {
+  if (!week.value || week.value < 15) return false;
+  await router.replace({
+    path: `/${leagueId.value}/matchups`,
+    query: { ...route.query, week: String(week.value) }
+  });
+  return true;
+};
 
 const reloadMatchups = async () => {
   if (!week.value) return;
+  const selectedWeek = week.value;
+  const request = ++loadRequest;
 
   try {
-    matchups.value = await getMatchups(leagueId.value, week.value, true);
-    matchupProjections.value = await calculateMatchupProjections(
+    const weeklyMatchups = await getMatchups(leagueId.value, selectedWeek, true);
+    const weeklyProjections = await calculateMatchupProjections(
       leagueInfo.value?.season ?? nflState.value?.season ?? String(new Date().getFullYear()),
-      week.value,
-      matchups.value,
+      selectedWeek,
+      weeklyMatchups,
       playersById.value,
       Number(leagueInfo.value?.season) < Number(nflState.value?.season)
-        || (leagueInfo.value?.season === nflState.value?.season && week.value < nflState.value.week)
+        || (leagueInfo.value?.season === nflState.value?.season && selectedWeek < nflState.value.week),
+      Number(leagueInfo.value?.season) > Number(nflState.value?.season)
+        || (leagueInfo.value?.season === nflState.value?.season && selectedWeek > nflState.value.week)
     );
+    if (request !== loadRequest) return;
+    matchups.value = weeklyMatchups;
+    matchupProjections.value = weeklyProjections;
   } catch (error) {
+    if (request !== loadRequest) return;
     console.error('Error refreshing matchup data:', error);
   } finally {
-    loading.value = false;
+    if (request === loadRequest) loading.value = false;
   }
 };
 
@@ -70,7 +88,10 @@ onMounted(async () => {
       getRosters(leagueId.value),
       getNFLPlayers()
     ]);
-    week.value = nflState.value.week;
+    initializeWeek(nflState.value.week);
+    if (await redirectToPlayoffMatchups()) return;
+    await reloadMatchups();
+    weekInitialized = true;
     timerId = setInterval(reloadMatchups, 60000);
   } catch (error) {
     console.error('Error fetching league data:', error);
@@ -78,7 +99,17 @@ onMounted(async () => {
   }
 });
 
-watch(week, reloadMatchups);
+let weekInitialized = false;
+watch(week, () => {
+  if (!weekInitialized) return;
+  if (week.value && week.value >= 15) {
+    void redirectToPlayoffMatchups();
+    return;
+  }
+  matchups.value = [];
+  matchupProjections.value = [];
+  reloadMatchups();
+});
 
 const increaseWeek = () => {
   if (week.value && week.value < 18) week.value++;
