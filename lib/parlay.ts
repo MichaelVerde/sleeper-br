@@ -258,6 +258,20 @@ export const PARLAYS_BY_WEEK: Record<number, ParlayLeg[]> = {
     { submittedName: 'Holden', kind: 'anytime_td', playerId: '12533', playerName: 'Jacory Croskey-Merritt', team: 'WAS' },
     { submittedName: 'Aron', kind: 'anytime_td', playerId: '4993', playerName: 'Mike Gesicki', team: 'CIN' },
     { submittedName: 'Jimmer', kind: 'anytime_td', playerId: '7564', playerName: 'Ja\u2019Marr Chase', team: 'CIN' }
+  ],
+  14: [
+    { submittedName: 'Alastair', kind: 'anytime_td', playerId: '12501', playerName: 'Matthew Golden', team: 'GB' },
+    { submittedName: 'Rob', kind: 'anytime_td', playerId: '13345', playerName: 'Jonah Coleman', team: 'DEN' },
+    { submittedName: 'Mark', kind: 'anytime_td', playerId: '12507', playerName: 'Omarion Hampton', team: 'LAC' },
+    { submittedName: 'Tom', kind: 'anytime_td', playerId: '7569', playerName: 'Nico Collins', team: 'HOU' },
+    { submittedName: 'Roop', kind: 'anytime_td', playerId: '4034', playerName: 'Christian McCaffrey', team: 'SF' },
+    { submittedName: 'Verde', kind: 'anytime_td', playerId: '11584', playerName: 'Bucky Irving', team: 'TB' },
+    { submittedName: 'Jimmer', kind: 'anytime_td', playerId: '5850', playerName: 'Josh Jacobs', team: 'GB' },
+    { submittedName: 'Griff', kind: 'anytime_td', playerId: '6801', playerName: 'Tee Higgins', team: 'CIN' },
+    { submittedName: 'Jaynaan', kind: 'anytime_td', playerId: '4984', playerName: 'Josh Allen', team: 'BUF' },
+    { submittedName: 'Gav', kind: 'anytime_td', playerId: '8151', playerName: 'Kenneth Walker III', team: 'KC' },
+    { submittedName: 'Holden', kind: 'receiving_yards_over', playerId: '13279', playerName: 'Carnell Tate', team: 'TEN', line: 78.5 },
+    { submittedName: 'Aron', kind: 'anytime_td', playerId: '8205', playerName: 'Isiah Pacheco', team: 'KC' }
   ]
 };
 
