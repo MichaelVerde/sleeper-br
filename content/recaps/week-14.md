@@ -15,8 +15,8 @@ This is the emergency, pre-Monday-night playoff briefing. Week 14 is the last Ba
 | 2 | Rob | 126.44 | Win |
 | 3 | Alastair | 123.88 | Win |
 | 4 | Mark | 111.80 | Win |
-| 5 | Jaynaan | 105.34 | Win |
-| 6 | Gav | 107.66 | Win |
+| 5 | Gav | 107.66 | Win |
+| 6 | Jaynaan | 105.34 | Win |
 | 7 | Verde | 97.58 | Loss |
 | 8 | Holden | 96.84 | Loss |
 | 9 | Aron | 93.52 | Loss |
@@ -24,7 +24,7 @@ This is the emergency, pre-Monday-night playoff briefing. Week 14 is the last Ba
 | 11 | Roop | 73.78 | Loss |
 | 12 | Jimmer | 58.64 | Loss |
 
-Gav currently holds the final weekly win. Verde is 10.08 points back, Holden is 10.82 back, and Jimmer is 49.02 back. Those are gaps to the **current** cutoff, not promises about where Monday will leave it. Jimmer needs more than a routine late-game nudge; this is a full emergency-services situation.
+Gav's 5-point quarterback-tackle bonus lifts him to **107.66**, good for fifth and the fifth winning slot. Jaynaan now drops to sixth at 105.34. Verde is 10.08 points back, Holden is 10.82 back, and Jimmer is 49.02 back. Those are gaps to the **current** cutoff, not promises about where Monday will leave it. Jimmer needs more than a routine late-game nudge; this is a full emergency-services situation.
 
 ## The Playoff Picture If These Scores Hold
 
@@ -39,7 +39,7 @@ Roop and Tom are already clinched. If the current Battle Royale results stand, t
 | 5 | Rob | 8–6 | 1,457.64 |
 | 6 | Jaynaan | 8–6 | 1,397.62 |
 
-Griff, Rob and Jaynaan would all finish 8–6, so points for orders that tie: Griff first, Rob second, Jaynaan third. Jimmer would fall to 7–7. Mark and Gav can earn Battle Royale wins tonight and still miss the playoffs; the standings are not handing out sympathy invitations.
+Griff, Rob and Jaynaan would all finish 8–6, so points for orders that tie: Griff first, Rob second, Jaynaan third. Jimmer would fall to 7–7. Gav's corrected 107.66 moves him into the provisional winning six, but he can finish no better than 3–11 and will miss the playoffs. Mark can finish no better than 6–8. Battle Royale wins do not create sympathy invitations.
 
 ## What Monday Can Still Change
 
