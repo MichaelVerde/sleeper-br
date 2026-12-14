@@ -16,7 +16,7 @@ This is the emergency, pre-Monday-night playoff briefing. Week 14 is the last Ba
 | 3 | Alastair | 123.88 | Win |
 | 4 | Mark | 111.80 | Win |
 | 5 | Jaynaan | 105.34 | Win |
-| 6 | Gav | 102.66 | Win |
+| 6 | Gav | 107.66 | Win |
 | 7 | Verde | 97.58 | Loss |
 | 8 | Holden | 96.84 | Loss |
 | 9 | Aron | 93.52 | Loss |
@@ -24,7 +24,7 @@ This is the emergency, pre-Monday-night playoff briefing. Week 14 is the last Ba
 | 11 | Roop | 73.78 | Loss |
 | 12 | Jimmer | 58.64 | Loss |
 
-Gav currently holds the final weekly win. Verde is 5.08 points back, Holden is 5.82 back, and Jimmer is 44.02 back. Those are gaps to the **current** cutoff, not promises about where Monday will leave it. Jimmer needs more than a routine late-game nudge; this is a full emergency-services situation.
+Gav currently holds the final weekly win. Verde is 10.08 points back, Holden is 10.82 back, and Jimmer is 49.02 back. Those are gaps to the **current** cutoff, not promises about where Monday will leave it. Jimmer needs more than a routine late-game nudge; this is a full emergency-services situation.
 
 ## The Playoff Picture If These Scores Hold
 
