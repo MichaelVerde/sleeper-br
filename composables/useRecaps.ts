@@ -3,6 +3,7 @@ import { marked } from 'marked';
 export interface RecapPost {
   slug: string;
   title: string;
+  label?: string;
   week: number;
   season: number;
   publishedAt: string;
@@ -13,6 +14,7 @@ export interface RecapPost {
 
 interface RecapFrontmatter {
   title?: string;
+  label?: string;
   week?: string;
   season?: string;
   publishedAt?: string;
@@ -64,6 +66,7 @@ const parseRecap = (path: string, source: string): RecapPost => {
   return {
     slug,
     title,
+    label: metadata.label?.trim(),
     week,
     season,
     publishedAt,

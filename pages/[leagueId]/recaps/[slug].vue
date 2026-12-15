@@ -16,6 +16,7 @@ if (recapIndex < 0) {
 const recap = recaps[recapIndex];
 const newerRecap = recapIndex > 0 ? recaps[recapIndex - 1] : undefined;
 const olderRecap = recapIndex < recaps.length - 1 ? recaps[recapIndex + 1] : undefined;
+const recapLabel = (post: { label?: string; week: number }) => post.label || `Week ${post.week}`;
 
 const publishedDate = new Intl.DateTimeFormat('en-CA', {
   month: 'long',
@@ -52,7 +53,7 @@ useHead({
             <h1 class="mt-5 text-4xl font-black leading-[1.05] tracking-tight sm:text-6xl">{{ recap.title }}</h1>
             <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-slate-300">
               <span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/10">
-                <CalendarDays class="h-4 w-4" /> Week {{ recap.week }}
+                <CalendarDays class="h-4 w-4" /> {{ recapLabel(recap) }}
               </span>
               <span>{{ recap.season }} season</span>
               <time :datetime="recap.publishedAt">{{ publishedDate }}</time>
@@ -70,7 +71,7 @@ useHead({
               class="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200 transition hover:bg-blue-50 hover:ring-blue-200"
             >
               <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Newer recap</span>
-              <span class="mt-1 block font-bold text-slate-900">Week {{ newerRecap.week }} · {{ newerRecap.title }}</span>
+              <span class="mt-1 block font-bold text-slate-900">{{ recapLabel(newerRecap) }} · {{ newerRecap.title }}</span>
             </NuxtLink>
             <div v-else class="hidden sm:block"></div>
             <NuxtLink
@@ -79,7 +80,7 @@ useHead({
               class="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200 transition hover:bg-blue-50 hover:ring-blue-200"
             >
               <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Older recap</span>
-              <span class="mt-1 block font-bold text-slate-900">Week {{ olderRecap.week }} · {{ olderRecap.title }}</span>
+              <span class="mt-1 block font-bold text-slate-900">{{ recapLabel(olderRecap) }} · {{ olderRecap.title }}</span>
             </NuxtLink>
           </nav>
         </div>

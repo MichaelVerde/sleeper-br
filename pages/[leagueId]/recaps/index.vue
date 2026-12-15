@@ -11,6 +11,8 @@ const recaps = useRecaps();
 const latestRecap = recaps[0];
 const olderRecaps = recaps.slice(1);
 
+const recapLabel = (recap: { label?: string; week: number }) => recap.label || `Week ${recap.week}`;
+
 const formatDate = (date: string) => new Intl.DateTimeFormat('en-CA', {
   month: 'long',
   day: 'numeric',
@@ -57,7 +59,7 @@ useHead({
           <div class="border-l-4 border-amber-400 p-6 sm:p-8">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold text-slate-500">
               <span class="rounded-full bg-amber-50 px-3 py-1 text-amber-800 ring-1 ring-amber-200">Latest recap</span>
-              <span class="inline-flex items-center gap-1.5"><CalendarDays class="h-4 w-4" /> Week {{ latestRecap.week }}</span>
+              <span class="inline-flex items-center gap-1.5"><CalendarDays class="h-4 w-4" /> {{ recapLabel(latestRecap) }}</span>
               <span>{{ formatDate(latestRecap.publishedAt) }}</span>
             </div>
             <h2 class="mt-4 text-2xl font-black tracking-tight text-slate-950 transition group-hover:text-blue-700 sm:text-3xl">
@@ -80,7 +82,7 @@ useHead({
             :to="`/${MAIN_LEAGUE_ID}/recaps/${recap.slug}`"
             class="group rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md"
           >
-            <p class="text-xs font-bold uppercase tracking-wider text-blue-700">Week {{ recap.week }} · {{ recap.season }}</p>
+            <p class="text-xs font-bold uppercase tracking-wider text-blue-700">{{ recapLabel(recap) }} · {{ recap.season }}</p>
             <h3 class="mt-2 text-lg font-black text-slate-950 transition group-hover:text-blue-700">{{ recap.title }}</h3>
             <p class="mt-2 line-clamp-3 text-sm leading-6 text-slate-600">{{ recap.excerpt }}</p>
             <p class="mt-4 text-xs font-semibold text-slate-400">{{ formatDate(recap.publishedAt) }}</p>
