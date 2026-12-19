@@ -272,6 +272,20 @@ export const PARLAYS_BY_WEEK: Record<number, ParlayLeg[]> = {
     { submittedName: 'Gav', kind: 'anytime_td', playerId: '8151', playerName: 'Kenneth Walker III', team: 'KC' },
     { submittedName: 'Holden', kind: 'receiving_yards_over', playerId: '13279', playerName: 'Carnell Tate', team: 'TEN', line: 78.5 },
     { submittedName: 'Aron', kind: 'anytime_td', playerId: '8205', playerName: 'Isiah Pacheco', team: 'KC' }
+  ],
+  16: [
+    { submittedName: 'Jaynaan', kind: 'anytime_td', playerId: '4984', playerName: 'Josh Allen', team: 'BUF' },
+    { submittedName: 'Mark', kind: 'anytime_td', playerId: '5967', playerName: 'Tony Pollard', team: 'TEN' },
+    { submittedName: 'Rob', kind: 'anytime_td', playerId: '8167', playerName: 'Christian Watson', team: 'GB' },
+    { submittedName: 'Alastair', kind: 'anytime_td', playerId: '11586', playerName: 'Blake Corum', team: 'LAR' },
+    { submittedName: 'Gav', kind: 'anytime_td', playerId: '8138', playerName: 'James Cook III', team: 'BUF' },
+    { submittedName: 'Roop', kind: 'passing_yards_over', playerId: '11560', playerName: 'Caleb Williams', team: 'CHI', line: 253 },
+    { submittedName: 'Jimmer', kind: 'anytime_td', playerId: '7564', playerName: 'Ja\u2019Marr Chase', team: 'CIN' },
+    { submittedName: 'Griff', kind: 'anytime_td', playerId: '6801', playerName: 'Tee Higgins', team: 'CIN' },
+    { submittedName: 'Verde', kind: 'moneyline', team: 'PIT' },
+    { submittedName: 'Tom', kind: 'game_total_under', team: 'CHI', opponent: 'BUF', line: 55.5 },
+    { submittedName: 'Aron', kind: 'moneyline', team: 'CHI' },
+    { submittedName: 'Holden', kind: 'anytime_td', playerId: '12533', playerName: 'Jacory Croskey-Merritt', team: 'WAS' }
   ]
 };
 
