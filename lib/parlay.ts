@@ -273,7 +273,7 @@ export const PARLAYS_BY_WEEK: Record<number, ParlayLeg[]> = {
     { submittedName: 'Holden', kind: 'receiving_yards_over', playerId: '13279', playerName: 'Carnell Tate', team: 'TEN', line: 78.5 },
     { submittedName: 'Aron', kind: 'anytime_td', playerId: '8205', playerName: 'Isiah Pacheco', team: 'KC' }
   ],
-  16: [
+  15: [
     { submittedName: 'Jaynaan', kind: 'anytime_td', playerId: '4984', playerName: 'Josh Allen', team: 'BUF' },
     { submittedName: 'Mark', kind: 'anytime_td', playerId: '5967', playerName: 'Tony Pollard', team: 'TEN' },
     { submittedName: 'Rob', kind: 'anytime_td', playerId: '8167', playerName: 'Christian Watson', team: 'GB' },
