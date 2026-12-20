@@ -5,7 +5,8 @@ import { useRoute } from 'vue-router';
 import { getMatchupPlayerPoints, isGameFinal, useSleeper } from '~/composables/useSleeperAPI';
 import type { Game, PlayerStats } from '~/composables/useGraphQL';
 import { LEAGUE_MEMBERS, MAIN_LEAGUE_ID, PARLAYS_BY_WEEK, cuckAssetId, cuckRank, type ParlayLeg } from '~/lib/parlay';
-import type { LeagueInfo, Matchup, NFLSeasonInfo, Roster, User } from '~/types/sleeper';
+import { shotgunEligibleRosterIds } from '~/lib/playoffEligibility';
+import type { LeagueInfo, Matchup, NFLSeasonInfo, Roster, SleeperBracketMatchup, User } from '~/types/sleeper';
 
 interface TeamStanding {
   rosterId: number;
@@ -46,7 +47,9 @@ const {
   getNFLState,
   getAllProjections,
   getAllGames,
-  getPlayerStats
+  getPlayerStats,
+  getWinnersBracket,
+  getLosersBracket
 } = useSleeper();
 const route = useRoute();
 const leagueId = computed(() => route.params.leagueId as string);
@@ -56,8 +59,9 @@ const leagueInfo = ref<LeagueInfo>();
 const nflState = ref<NFLSeasonInfo>();
 const rosters = ref<Roster[]>([]);
 const users = ref<User[]>([]);
+const winnersBracket = ref<SleeperBracketMatchup[]>([]);
+const losersBracket = ref<SleeperBracketMatchup[]>([]);
 const standings = ref<TeamStanding[]>([]);
-const countedThroughWeek = ref(0);
 const loading = ref(true);
 
 const addResult = (
@@ -113,12 +117,21 @@ const calculateStandings = (weeklyMatchups: WeeklyLeagueData[]) => {
     const liveByPlayer = new Map(stats.live.map(stat => [String(stat.player_id), stat]));
     const projectionByPlayer = new Map(stats.projections.map(projection => [String(projection.player_id), projection]));
     const gameById = new Map(games.map(game => [String(game.game_id), game]));
+    const eligibleRosterIds = shotgunEligibleRosterIds(
+      week,
+      Number(leagueInfo.value?.settings?.playoff_week_start ?? 0),
+      winnersBracket.value,
+      losersBracket.value
+    );
 
     for (const matchup of matchups) {
       const standing = byRoster.get(matchup.roster_id);
       if (!standing) continue;
 
-      standing.pointsFor += Number(matchup.points ?? 0);
+      // League standings and Battle Royale records end with the regular season.
+      if (week <= 14) standing.pointsFor += Number(matchup.points ?? 0);
+      if (eligibleRosterIds && !eligibleRosterIds.has(matchup.roster_id)) continue;
+
       for (const [starterIndex, playerId] of matchup.starters.entries()) {
         const matchupPoints = getMatchupPlayerPoints(matchup, playerId, starterIndex);
         if (matchupPoints !== undefined) {
@@ -345,18 +358,27 @@ const calculateParlayMetrics = (weeklyData: WeeklyLeagueData[]) => {
 
 onMounted(async () => {
   try {
-    [leagueInfo.value, nflState.value, users.value, rosters.value] = await Promise.all([
+    [
+      leagueInfo.value,
+      nflState.value,
+      users.value,
+      rosters.value,
+      winnersBracket.value,
+      losersBracket.value
+    ] = await Promise.all([
       getLeagueInfo(leagueId.value),
       getNFLState(),
       getUsers(leagueId.value),
-      getRosters(leagueId.value)
+      getRosters(leagueId.value),
+      getWinnersBracket(leagueId.value).catch(() => []),
+      getLosersBracket(leagueId.value).catch(() => [])
     ]);
 
-    countedThroughWeek.value = Math.min(
-      14,
+    const dataThroughWeek = Math.min(
+      18,
       leagueInfo.value.settings?.last_scored_leg ?? Math.max(0, nflState.value.week - 1)
     );
-    const weeks = Array.from({ length: countedThroughWeek.value }, (_, index) => index + 1);
+    const weeks = Array.from({ length: dataThroughWeek }, (_, index) => index + 1);
     const weeklyData = await Promise.all(
       weeks.map(async week => {
         const matchups = await getMatchups(leagueId.value, week);

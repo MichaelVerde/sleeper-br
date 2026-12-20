@@ -4,7 +4,8 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { getMatchupPlayerPoints, isGameFinal, useSleeper } from '~/composables/useSleeperAPI';
 import type { Game, PlayerStats } from '~/composables/useGraphQL';
-import type { LeagueInfo, Matchup, NFLPlayer, NFLSeasonInfo, Roster, User } from '~/types/sleeper';
+import { shotgunEligibleRosterIds } from '~/lib/playoffEligibility';
+import type { LeagueInfo, NFLPlayer, NFLSeasonInfo, Roster, SleeperBracketMatchup, User } from '~/types/sleeper';
 
 interface ShotgunIncident {
   playerId: string;
@@ -33,7 +34,9 @@ const {
   getNFLState,
   getNFLPlayers,
   getAllProjections,
-  getAllGames
+  getAllGames,
+  getWinnersBracket,
+  getLosersBracket
 } = useSleeper();
 
 const route = useRoute();
@@ -43,6 +46,8 @@ const nflState = ref<NFLSeasonInfo>();
 const users = ref<User[]>([]);
 const rosters = ref<Roster[]>([]);
 const players = ref<Record<string, NFLPlayer>>({});
+const winnersBracket = ref<SleeperBracketMatchup[]>([]);
+const losersBracket = ref<SleeperBracketMatchup[]>([]);
 const { week, initializeWeek } = useSelectedWeek();
 const teams = ref<TeamShotguns[]>([]);
 const loading = ref(true);
@@ -104,10 +109,18 @@ const loadWeek = async () => {
     const currentRosterById = new Map(rosters.value.map(roster => [roster.roster_id, roster]));
     const viewingPastWeek = Number(season) < Number(nflState.value?.season)
       || (season === nflState.value?.season && selectedWeek < (nflState.value?.week ?? selectedWeek));
+    const eligibleRosterIds = shotgunEligibleRosterIds(
+      selectedWeek,
+      Number(leagueInfo.value.settings?.playoff_week_start ?? 0),
+      winnersBracket.value,
+      losersBracket.value
+    );
 
     // Matchups are the historical source of truth for a week's roster. The
     // league rosters endpoint only represents the roster as it exists today.
-    teams.value = matchups.map(matchup => {
+    teams.value = matchups
+      .filter(matchup => !eligibleRosterIds || eligibleRosterIds.has(matchup.roster_id))
+      .map(matchup => {
       const incidents: ShotgunIncident[] = [];
 
       for (const [starterIndex, playerId] of (matchup.starters ?? []).entries()) {
@@ -198,12 +211,22 @@ const loadWeek = async () => {
 
 onMounted(async () => {
   try {
-    [leagueInfo.value, nflState.value, users.value, rosters.value, players.value] = await Promise.all([
+    [
+      leagueInfo.value,
+      nflState.value,
+      users.value,
+      rosters.value,
+      players.value,
+      winnersBracket.value,
+      losersBracket.value
+    ] = await Promise.all([
       getLeagueInfo(leagueId.value),
       getNFLState(),
       getUsers(leagueId.value),
       getRosters(leagueId.value),
-      getNFLPlayers()
+      getNFLPlayers(),
+      getWinnersBracket(leagueId.value).catch(() => []),
+      getLosersBracket(leagueId.value).catch(() => [])
     ]);
     initializeWeek(nflState.value.week);
     await loadWeek();
