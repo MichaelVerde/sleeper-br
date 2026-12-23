@@ -3,7 +3,8 @@ import { ChevronLeft, ChevronRight, CircleCheck, Clock3, LoaderCircle, Radio } f
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useSleeper } from '~/composables/useSleeperAPI';
-import type { LeagueInfo, Matchup, MatchupResult, NFLPlayer, NFLSeasonInfo, Roster, SleeperBracketMatchup, SleeperBracketSlot, StarterBreakdown, User } from '~/types/sleeper';
+import { resolveBracketParticipant } from '~/lib/playoffBracket';
+import type { LeagueInfo, Matchup, MatchupResult, NFLPlayer, NFLSeasonInfo, Roster, SleeperBracketMatchup, StarterBreakdown, User } from '~/types/sleeper';
 
 type ParticipantStatus = 'confirmed' | 'projected' | 'bye' | 'projected-seed' | 'projected-bye';
 type ProjectedParticipantKind = 'seed' | 'projected' | 'bye';
@@ -43,6 +44,7 @@ const playersById = ref<Record<string, NFLPlayer>>({});
 const winnersBracket = ref<SleeperBracketMatchup[]>([]);
 const losersBracket = ref<SleeperBracketMatchup[]>([]);
 const seedingWeeks = ref<SeedingWeek[]>([]);
+const playoffMatchupsByWeek = ref<Map<number, Matchup[]>>(new Map());
 const visibleGameStates = ref<Set<StarterBreakdown['game_state']>>(new Set(['upcoming', 'live', 'final']));
 const selectedMatchupId = ref<number | undefined>(parseMatchupId(route.query.matchup));
 const carouselRoot = ref<HTMLElement>();
@@ -103,6 +105,20 @@ onMounted(async () => {
         matchups: await getMatchups(leagueId.value, seedingWeek).catch(() => [])
       }))
     );
+    const playoffWeekStart = Number(leagueInfo.value.settings?.playoff_week_start ?? 0);
+    const lastScoredWeek = Number(leagueInfo.value.settings?.last_scored_leg ?? 0);
+    if (playoffWeekStart && lastScoredWeek >= playoffWeekStart) {
+      const completedPlayoffWeeks = Array.from(
+        { length: lastScoredWeek - playoffWeekStart + 1 },
+        (_, index) => playoffWeekStart + index
+      );
+      playoffMatchupsByWeek.value = new Map(await Promise.all(
+        completedPlayoffWeeks.map(async playoffWeek => [
+          playoffWeek,
+          await getMatchups(leagueId.value, playoffWeek).catch(() => [])
+        ] as const)
+      ));
+    }
     initializeWeek(nflState.value.week);
     await reloadMatchups();
     weekInitialized = true;
@@ -132,21 +148,6 @@ const ordinal = (place: number) => {
   return `${place}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[place % 10] ?? 'th'}`;
 };
 
-const resolveBracketSlot = (
-  slot: SleeperBracketSlot,
-  nodesByMatchup: Map<number, SleeperBracketMatchup>,
-  seen = new Set<number>()
-): number | undefined => {
-  if (typeof slot === 'number') return slot;
-  if (!slot) return undefined;
-  const sourceMatchupId = slot.w ?? slot.l;
-  if (sourceMatchupId === undefined || seen.has(sourceMatchupId)) return undefined;
-  seen.add(sourceMatchupId);
-  const source = nodesByMatchup.get(sourceMatchupId);
-  if (!source) return undefined;
-  return slot.w !== undefined ? source.w : source.l;
-};
-
 const playoffWeekStart = computed(() => Number(leagueInfo.value?.settings?.playoff_week_start ?? 0));
 const regularSeasonFinal = computed(() => Boolean(
   leagueInfo.value && nflState.value && (
@@ -163,17 +164,6 @@ const playoffRound = computed(() => (
     ? week.value - playoffWeekStart.value + 1
     : undefined
 ));
-
-const bracketParticipant = (
-  node: SleeperBracketMatchup,
-  side: 't1' | 't2',
-  nodesByMatchup: Map<number, SleeperBracketMatchup>
-) => {
-  const direct = node[side];
-  if (typeof direct === 'number') return direct;
-  const source = node[`${side}_from`] ?? direct;
-  return resolveBracketSlot(source, nodesByMatchup);
-};
 
 const bracketNodeDetails = (
   kind: 'winners' | 'toilet',
@@ -323,6 +313,12 @@ const matchupCards = computed<MatchupCard[]>(() => {
       { kind: 'toilet' as const, nodes: losersBracket.value, idOffset: 1000 }
     ].flatMap(bracket => {
       const nodesByMatchup = new Map(bracket.nodes.map(node => [node.m, node]));
+      const resolutionContext = {
+        playoffWeekStart: playoffWeekStart.value,
+        completedWeek: Number(leagueInfo.value?.settings?.last_scored_leg ?? 0),
+        matchupsByWeek: playoffMatchupsByWeek.value,
+        advancesLowerScore: bracket.kind === 'toilet'
+      };
       return bracket.nodes
         .filter(node => (
           node.r === playoffRound.value
@@ -330,7 +326,7 @@ const matchupCards = computed<MatchupCard[]>(() => {
         ))
         .map(node => {
           const participants = (['t1', 't2'] as const).flatMap(side => {
-            const rosterId = bracketParticipant(node, side, nodesByMatchup);
+            const rosterId = resolveBracketParticipant(node, side, nodesByMatchup, resolutionContext);
             if (rosterId === undefined) return [];
             const directParticipant = typeof node[side] === 'number';
             const participantStatus: ParticipantStatus = regularSeasonFinal.value
